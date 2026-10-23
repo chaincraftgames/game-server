@@ -11,7 +11,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
-    "@chaincraft/gamedef": "file:../gamedef",
+    "@chaincraft/gamedef": "file:../game-builder/packages/gamedef",
     "@chaincraft/runtime": "file:../chaincraft-runtime",
     "@hono/node-server": "^1.13.0",
     "@hono/node-ws": "^1.1.0",
@@ -22,7 +22,7 @@
     "#chaincraft/*.js": "./dist/*.js"
   },
   "devDependencies": {
-    "@chaincraft/compiler": "file:../chaincraft-compiler",
+    "@chaincraft/compiler": "file:../game-builder/packages/compiler",
     "@types/jest": "^29.5.14",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.19.7",

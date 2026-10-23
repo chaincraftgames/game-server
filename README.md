@@ -5,7 +5,7 @@ Hosts ChainCraft game sessions over REST and WebSocket. Built with [Hono](https:
 ## Prerequisites
 
 - Node.js 20+
-- Workspace siblings must be installed first: `chaincraft-runtime`, `chaincraft-compiler`, `gamedef`
+- Sibling repos must be installed and built first: `chaincraft-runtime`, and `game-builder` (provides `packages/gamedef` and `packages/compiler`)
 
 ## Setup
 

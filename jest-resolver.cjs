@@ -10,8 +10,8 @@ const path = require('path');
 
 const ROOT = __dirname;
 const RUNTIME_DIST = path.resolve(ROOT, '../chaincraft-runtime/dist');
-const COMPILER_DIST = path.resolve(ROOT, '../chaincraft-compiler/dist');
-const GAMEDEF_DIST = path.resolve(ROOT, '../gamedef/dist');
+const COMPILER_DIST = path.resolve(ROOT, '../game-builder/packages/compiler/dist');
+const GAMEDEF_DIST = path.resolve(ROOT, '../game-builder/packages/gamedef/dist');
 
 function subpathOf(request, prefix) {
   return request.replace(prefix, '').replace(/\.js$/, '');
