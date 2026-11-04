@@ -16,7 +16,7 @@
     "@hono/node-server": "^1.13.0",
     "@hono/node-ws": "^1.1.0",
     "hono": "^4.7.0",
-    "zod": "^4.4.3"
+    "zod": "4.4.3"
   },
   "imports": {
     "#chaincraft/*.js": "./dist/*.js"

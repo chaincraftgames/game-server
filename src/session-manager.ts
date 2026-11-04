@@ -592,7 +592,7 @@ export class SessionManager {
   /**
    * Push a game message to each player in `message.recipients`.
    * Recipients are already resolved by the runtime (see executeMessage) — the
-   * server never needs to interpret the symbolic `to` value itself.
+   * server never interprets the spec's `to` itself.
    */
   private pushGameMessageToRecipients(
     sessionId: string,
