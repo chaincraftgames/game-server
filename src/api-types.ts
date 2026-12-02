@@ -102,6 +102,13 @@ export interface InventoryShuffledEvent {
   inventory: InventoryRef;
 }
 
+export interface InventoryTopChangedEvent {
+  kind: "inventory:top-changed";
+  inventory: InventoryRef;
+  /** Final top of the stack; null when empty, "__redacted__" when this viewer cannot see it. */
+  pieceId: string | null;
+}
+
 export interface StatePropertyChangedEvent {
   kind: "state:property-changed";
   scope: "game" | "player";
@@ -122,6 +129,7 @@ export type StateChangeEvent =
   | PieceRevealedEvent
   | PieceHiddenEvent
   | InventoryShuffledEvent
+  | InventoryTopChangedEvent
   | StatePropertyChangedEvent;
 
 // ---------------------------------------------------------------------------
