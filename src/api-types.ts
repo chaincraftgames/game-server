@@ -33,6 +33,14 @@ export type InventoryPosition =
   | { kind: "grid-cell"; row: string | number; col: string | number }
   | { kind: "graph-node"; nodeId: string };
 
+/**
+ * `piece` on an event: the piece as the receiving player may see it (same shape as
+ * `ProjectedState.gamepieces`). Present whenever the event names a piece that player can see, so
+ * a client can show a piece that became visible during the batch (dealt to them, moved to the
+ * table, revealed, flipped face up) without resyncing. Absent when the id is "__redacted__".
+ */
+export type EventPiece = ProjectedState["gamepieces"][string];
+
 export interface InventoryRef {
   inventoryId: string;
   ownerId?: string;
@@ -43,6 +51,7 @@ export interface PieceMovedEvent {
   pieceId: string;
   from: { inventory: InventoryRef; position?: InventoryPosition };
   to: { inventory: InventoryRef; position?: InventoryPosition };
+  piece?: EventPiece;
 }
 
 export interface PiecesDistributedEvent {
@@ -51,6 +60,7 @@ export interface PiecesDistributedEvent {
   deals: Array<{
     pieceId: string;
     to: { inventory: InventoryRef; position?: InventoryPosition };
+    piece?: EventPiece;
   }>;
 }
 
@@ -58,6 +68,7 @@ export interface PieceFlippedEvent {
   kind: "piece:flipped";
   pieceId: string;
   faceUp: boolean;
+  piece?: EventPiece;
 }
 
 export interface PieceRolledEvent {
@@ -90,6 +101,7 @@ export interface PieceRevealedEvent {
   kind: "piece:revealed";
   pieceId: string;
   visibleTo: string[] | "all";
+  piece?: EventPiece;
 }
 
 export interface PieceHiddenEvent {
@@ -107,6 +119,7 @@ export interface InventoryTopChangedEvent {
   inventory: InventoryRef;
   /** Final top of the stack; null when empty, "__redacted__" when this viewer cannot see it. */
   pieceId: string | null;
+  piece?: EventPiece;
 }
 
 export interface StatePropertyChangedEvent {
