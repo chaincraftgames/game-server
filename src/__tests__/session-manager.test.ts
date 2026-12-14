@@ -3,7 +3,7 @@ import type { WSContext } from "hono/ws";
 import { IllegalActionError } from "@chaincraft/runtime";
 import { SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
-import { ClientMessageSchema } from "#chaincraft/api-types.js";
+import { ClientMessageSchema, REDACTED_PIECE_ID } from "@chaincraft/protocol";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 
 const GAMES_DIR = fileURLToPath(new URL("../../games", import.meta.url));
@@ -150,9 +150,21 @@ describe("SessionManager game start", () => {
 
     const awaited = awaitedPlayer(session);
     const awaitedSync = sockets[awaited].frames.filter((f) => f.type === "sync").at(-1)!;
+    const pending = session.controller.promptFor(awaited)!;
     expect(awaitedSync.data.prompt).toEqual({
-      ...JSON.parse(JSON.stringify(session.controller.promptFor(awaited))),
       promptId: 1,
+      awaiting: awaited,
+      input: {
+        id: pending.input.id,
+        label: pending.input.label,
+        type: {
+          kind: "gamepiece-select",
+          inventory: "hand",
+          ofType: "card",
+          ownerId: awaited,
+        },
+      },
+      options: pending.options,
       canUndo: false,
     });
   });
@@ -317,7 +329,7 @@ describe("SessionManager.submitPromptResponses", () => {
         e.kind === "pieces:distributed" ? e.deals : "pieceId" in e && e.kind !== "piece:hidden" && e.kind !== "piece:property-changed" ? [e] : [],
       );
       for (const ref of refs) {
-        if (ref.pieceId === null || ref.pieceId === "__redacted__") {
+        if (ref.pieceId === null || ref.pieceId === REDACTED_PIECE_ID) {
           expect(ref.piece).toBeUndefined();
         } else {
           named++;

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { SessionManager } from "#chaincraft/session-manager.js";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 import { createSessionRoutes } from "#chaincraft/routes/sessions.js";
-import { MAX_QUERIES } from "#chaincraft/api-types.js";
+import { MAX_QUERIES } from "@chaincraft/protocol";
 
 const GAMES_DIR = fileURLToPath(new URL("../../../games", import.meta.url));
 

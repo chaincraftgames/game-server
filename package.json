@@ -3,15 +3,19 @@
   "version": "0.1.0",
   "description": "ChainCraft game server — hosts game sessions over REST + WebSocket",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "clean": "rimraf dist",
-    "build": "tsc",
+    "clean": "rimraf dist && npm run clean --workspaces --if-present",
+    "build": "npm run build -w @chaincraft/protocol && tsc",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
     "@chaincraft/gamedef": "file:../game-builder/packages/gamedef",
+    "@chaincraft/protocol": "*",
     "@chaincraft/runtime": "file:../chaincraft-runtime",
     "@hono/node-server": "^1.13.0",
     "@hono/node-ws": "^1.1.0",

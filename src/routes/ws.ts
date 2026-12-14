@@ -2,18 +2,18 @@
 // WebSocket route — game session event transport.
 //
 // Client connects: ws://host/sessions/:sessionId/ws?playerId=alice
-// Server → Client: ServerMessage (see ws-types.ts)
-// Client → Server: ClientMessage (Zod-validated, see ws-types.ts)
+// Server → Client: ServerMessage (see @chaincraft/protocol)
+// Client → Server: ClientMessage (Zod-validated, see @chaincraft/protocol)
 // ---------------------------------------------------------------------------
 
 import { createNodeWebSocket } from "@hono/node-ws";
 import type { Hono } from "hono";
 import { SessionManager, toErrorPayload } from "#chaincraft/session-manager.js";
-import {
-  ClientMessageSchema,
+import { ClientMessageSchema } from "@chaincraft/protocol";
+import type {
+  ErrorPayload,
   GameErrorServerMessage,
-} from "#chaincraft/api-types.js";
-import type { ErrorPayload } from "#chaincraft/api-types.js";
+} from "@chaincraft/protocol";
 import { WSContext } from "hono/ws";
 
 /** Register the WebSocket route for game session events. */
