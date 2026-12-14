@@ -17,32 +17,30 @@ import type {
   CompiledGameModule,
   Message,
   PlayerCount,
-} from "@chaincraft/runtime";
-import type {
-  EngineInput,
   PlayerInputSuspension,
-  GameOutcome,
-  WalkResult,
+  StateChangeEvent as RuntimeStateChangeEvent,
 } from "@chaincraft/runtime";
-import {
+import { PROTOCOL_VERSION } from "@chaincraft/protocol";
+import type {
   ActionForfeitedServerMessage,
+  ErrorPayload,
   GameCompleteServerMessage,
   GameMessageServerMessage,
+  IssuedPrompt,
   PlayerStatusUpdateMessage,
   PromptServerMessage,
+  QueryResult,
+  SessionErrorType,
   StateChangeServerMessage,
   SyncServerMessage,
   TurnEndServerMessage,
   TurnStartServerMessage,
-} from "#chaincraft/api-types.js";
-import type {
-  ErrorPayload,
-  IssuedPrompt,
-  QueryResult,
-  RequestedInput,
-  SessionErrorType,
-  StateChangeEvent,
-} from "#chaincraft/api-types.js";
+} from "@chaincraft/protocol";
+import {
+  toGameMessage,
+  toIssuedPrompt,
+  toQueryResult,
+} from "#chaincraft/wire.js";
 
 /** Information about a player in a session. */
 interface PlayerInfo {
@@ -106,39 +104,6 @@ export function toErrorPayload(
   return {
     code: fallback,
     message: e instanceof Error ? e.message : "Unknown error",
-  };
-}
-
-/** The input as shown to the player; the compiled `validate` function never leaves the server. */
-function toRequestedInput(input: EngineInput): RequestedInput {
-  const def = input as Partial<RequestedInput>;
-  return {
-    id: input.id,
-    ...(input.label !== undefined && { label: input.label }),
-    type: input.type,
-    ...(def.validationMessage !== undefined && {
-      validationMessage: def.validationMessage,
-    }),
-    ...(def.dependsOn !== undefined && { dependsOn: def.dependsOn }),
-  };
-}
-
-function toQueryResult(walk: WalkResult): QueryResult {
-  if (walk.kind === "illegal") {
-    return {
-      kind: "illegal",
-      index: walk.index,
-      ...(walk.inputId !== undefined && { inputId: walk.inputId }),
-      ...(walk.message !== undefined && { message: walk.message }),
-    };
-  }
-  if (walk.next === "complete" || walk.next === "boundary") {
-    return { kind: walk.next };
-  }
-  return {
-    kind: "next",
-    input: toRequestedInput(walk.next.input),
-    ...(walk.next.options !== undefined && { options: walk.next.options }),
   };
 }
 
@@ -326,10 +291,13 @@ export class SessionManager {
         JSON.stringify({
           type: "sync",
           data: {
+            protocolVersion: PROTOCOL_VERSION,
             gameState: projectedState,
             prompt,
             turn,
-            messages: queuedMessages,
+            messages: queuedMessages.map((m) =>
+              toGameMessage(m, session.players.size),
+            ),
             stateChangeSeq: playerInfo?.stateChangeSeq ?? 0,
             messageSeq: playerInfo?.messageSeq ?? 0,
           },
@@ -534,6 +502,7 @@ export class SessionManager {
         JSON.stringify({
           type: "sync",
           data: {
+            protocolVersion: PROTOCOL_VERSION,
             gameState: session.controller.projectStateForPlayer(playerId),
             prompt,
             turn: session.controller.currentTurn,
@@ -554,12 +523,11 @@ export class SessionManager {
     const prompt = session.controller.pendingPrompts.get(playerId);
     const playerInfo = session.players.get(playerId);
     if (!prompt || !playerInfo) return undefined;
-    return {
-      ...prompt,
-      input: toRequestedInput(prompt.input),
-      promptId: playerInfo.promptSeq,
-      canUndo: session.controller.canUndo(playerId),
-    };
+    return toIssuedPrompt(
+      prompt,
+      playerInfo.promptSeq,
+      session.controller.canUndo(playerId),
+    );
   }
 
   /** Issue the next prompt id to the awaited player and push the prompt to them. */
@@ -579,12 +547,11 @@ export class SessionManager {
       ws.send(
         JSON.stringify({
           type: "prompt",
-          data: {
-            ...prompt,
-            input: toRequestedInput(prompt.input),
+          data: toIssuedPrompt(
+            prompt,
             promptId,
-            canUndo: session.controller.canUndo(prompt.awaiting),
-          },
+            session.controller.canUndo(prompt.awaiting),
+          ),
         } satisfies PromptServerMessage),
       );
   }
@@ -612,7 +579,7 @@ export class SessionManager {
           JSON.stringify({
             type: "message",
             seq: playerInfo.messageSeq,
-            data: message,
+            data: toGameMessage(message, session.players.size),
           } satisfies GameMessageServerMessage),
         );
       } else {
@@ -625,13 +592,13 @@ export class SessionManager {
   /** Send projected state-change events to each connected player. */
   private pushStateChanges(
     sessionId: string,
-    changes: StateChangeEvent[],
+    changes: RuntimeStateChangeEvent[],
   ): void {
     const session = this.sessions.get(sessionId);
     if (!session || session.starting) return;
     for (const [playerId, ws] of session.sockets) {
       const projected = session.controller.projectStateChangesForPlayer(
-        changes as any,
+        changes,
         playerId,
       );
       if (projected.length === 0) continue;

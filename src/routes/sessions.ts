@@ -12,17 +12,19 @@ import {
   toErrorPayload,
 } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
-import {
-  JoinSessionRequestSchema,
-  QueryRequestSchema,
+import { QueryRequestSchema } from "@chaincraft/protocol";
+import type {
+  QueryResponse,
   ServerErrorResponse,
-} from "#chaincraft/api-types.js";
+  SessionErrorType,
+} from "@chaincraft/protocol";
+import { JoinSessionRequestSchema } from "@chaincraft/protocol/platform";
 import type {
   CreateSessionRequest,
+  CreateSessionResponse,
   JoinSessionResponse,
-  QueryResponse,
-  SessionErrorType,
-} from "#chaincraft/api-types.js";
+  ListGamesResponse,
+} from "@chaincraft/protocol/platform";
 
 function httpStatusFor(code: SessionErrorType): ContentfulStatusCode {
   switch (code) {
@@ -59,7 +61,7 @@ export function createSessionRoutes(
   // ---------------------------------------------------------------------------
   app.get("/games", async (c) => {
     const games = await loader.listGames();
-    return c.json({ games });
+    return c.json({ games } satisfies ListGamesResponse);
   });
 
   // ---------------------------------------------------------------------------
@@ -79,7 +81,7 @@ export function createSessionRoutes(
     return c.json({
       sessionId: session.id,
       joinCode: session.joinCode,
-    });
+    } satisfies CreateSessionResponse);
   });
 
   // ---------------------------------------------------------------------------

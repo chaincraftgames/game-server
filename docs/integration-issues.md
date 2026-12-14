@@ -69,10 +69,11 @@ init receives Array.from(players.keys()); whoever joins first is P1. Is explicit
 The resolver can't see the group's collected inputs (options.ts:69), so "steal from the player you picked" sends no eligible list. Will actor/collected context be threaded through?
 > comments:
 
-## I-13. inventory-position inputs have no option list — STATUS: OPEN
+## I-13. inventory-position inputs have no option list — STATUS: RESOLVED (runtime; client rendering pending)
 Resolved value is an InventoryPlacement descriptor; no candidate list is computed. How should a client present legal positions, especially for grid/graph inventories?
 > comments:
 > hub 2026-08-19: the value shape is now concrete. api-types defines InventoryPosition (stack-top, stack-bottom, stack-index, line-index, grid-cell, graph-node) and the runtime renamed InventoryPlacement to InventoryPosition throughout, adding the stack-index variant. The question of a computed option list stands.
+> 2026-12-05: resolved for game- and player-scoped grid inventories (docs/duelyst-gaps-plan.md, G2). The prompt's `options` lists the legal cells as `"row:col"` strings (0-based, row 0 at the top), already filtered by the input's `filter`; the answer is the same string. Non-grid inventories (line, stack, graph) still send no list. Client highlighting is G6.
 
 ## I-14. Session lifecycle & persistence — STATUS: OPEN (low)
 Nothing tears down a session, expires a token, or persists across a server restart (in-memory Map). Intended host-era work?
