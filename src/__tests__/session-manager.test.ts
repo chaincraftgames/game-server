@@ -4,6 +4,7 @@ import { IllegalActionError } from "@chaincraft/runtime";
 import { SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
 import { ClientMessageSchema } from "@chaincraft/protocol";
+import type { SessionEvent } from "@chaincraft/protocol/platform";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 
 const GAMES_DIR = fileURLToPath(new URL("../../games", import.meta.url));
@@ -130,6 +131,24 @@ describe("SessionManager.authenticate", () => {
     expect(() => manager.authenticate("nope", "alice", tokens.alice)).toThrow(
       expect.objectContaining({ errorType: "session-not-found" }),
     );
+  });
+});
+
+describe("SessionManager session events", () => {
+  it("reports the start and the outcome, once each", async () => {
+    const events: SessionEvent[] = [];
+    const manager = new SessionManager((e) => events.push(e));
+    const { session, sockets } = await startedSession(manager);
+    expect(events).toEqual([{ type: "session-started", sessionId: session.id }]);
+
+    for (let i = 0; i < 100 && session.controller.pendingPrompts.size; i++) {
+      const [playerId, prompt] = [...session.controller.pendingPrompts][0];
+      const answer = prompt.options?.[0];
+      await manager.submitPromptResponses(session.id, playerId, session.players.get(playerId)!.promptSeq, [answer]);
+    }
+    const complete = sockets.alice.frames.find((f) => f.type === "complete");
+    expect(complete).toBeDefined();
+    expect(events.slice(1)).toEqual([{ type: "session-complete", sessionId: session.id, outcome: complete!.data }]);
   });
 });
 

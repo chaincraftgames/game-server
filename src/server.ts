@@ -13,6 +13,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 import { SpecModuleLoader } from '#chaincraft/spec-module-loader.js';
+import { createPlatformReporter } from '#chaincraft/platform-events.js';
 import { SessionManager } from '#chaincraft/session-manager.js';
 import { createSessionRoutes } from './routes/sessions.js';
 import { registerWsRoute } from './routes/ws.js';
@@ -31,6 +32,9 @@ const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:3021')
 
 const PORT = parseInt(process.env.PORT ?? '3001', 10);
 const GAMES_DIR = process.env.GAMES_DIR ?? join(__dirname, '../games');
+const { PLATFORM_EVENTS_URL, PLATFORM_EVENTS_SECRET } = process.env;
+if (PLATFORM_EVENTS_URL && !PLATFORM_EVENTS_SECRET)
+  throw new Error('PLATFORM_EVENTS_URL needs PLATFORM_EVENTS_SECRET');
 
 // ---------------------------------------------------------------------------
 // Bootstrap
@@ -38,7 +42,11 @@ const GAMES_DIR = process.env.GAMES_DIR ?? join(__dirname, '../games');
 
 const app = new Hono();
 const loader = new SpecModuleLoader(GAMES_DIR);
-const sessions = new SessionManager();
+const sessions = new SessionManager(
+  PLATFORM_EVENTS_URL && PLATFORM_EVENTS_SECRET
+    ? createPlatformReporter(PLATFORM_EVENTS_URL, PLATFORM_EVENTS_SECRET)
+    : undefined,
+);
 
 // Configure CORS
 app.use('*', cors({ origin: ALLOWED_ORIGINS }));

@@ -61,6 +61,19 @@ npm start
 |----------------------|-------------------|-------------------------------------|
 | `PORT`               | `3001`            | HTTP/WS listen port                 |
 | `GAMES_DIR`          | `<project>/games` | Directory scanned for `.yaml` specs |
+| `PLATFORM_EVENTS_URL` | none             | Where to report that games started and ended (see below). Unset: nothing is reported |
+| `PLATFORM_EVENTS_SECRET` | none          | Shared secret sent with those reports. Required with `PLATFORM_EVENTS_URL` |
+
+### Reporting results
+
+With `PLATFORM_EVENTS_URL` set, the server `POST`s a `SessionEvent` (from `@chaincraft/protocol/platform`) there when a game starts and when it ends, with `Authorization: Bearer <PLATFORM_EVENTS_SECRET>`:
+
+```json
+{ "type": "session-started", "sessionId": "k3f9a" }
+{ "type": "session-complete", "sessionId": "k3f9a", "outcome": { "reason": "win-conditions", "winnerIds": ["alice"] } }
+```
+
+Failed reports are retried for about three minutes, except when the platform refuses them (a 4xx answer). Waiting retries are lost if the server restarts.
 
 ## API
 
