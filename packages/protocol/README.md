@@ -4,7 +4,7 @@ Wire types and schemas for the ChainCraft game server: server and client WebSock
 
 This package has no dependency on `@chaincraft/runtime`. Clients install it to type what they send to and receive from the game server.
 
-For how a client is launched and connects, see [docs/client-launch-contract.md](../../../docs/client-launch-contract.md).
+For how a client is launched and connects, see [client-launch-contract.md](https://github.com/chaincraftgames/chaincraft-game-client/blob/main/docs/client-launch-contract.md).
 
 ## Install
 
