@@ -13,6 +13,26 @@ const TIMEOUT_MS = 10_000;
 const isFinal = (status: number) =>
   status >= 400 && status < 500 && status !== 408 && status !== 429;
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Throws unless the events URL is https, or plain http to this machine. The secret travels
+ * with every report, so it must not go over plain http to another host.
+ */
+export function checkEventsUrl(raw: string): void {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`PLATFORM_EVENTS_URL is not a valid URL: ${raw}`);
+  }
+  if (url.protocol === "https:") return;
+  if (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)) return;
+  throw new Error(
+    "PLATFORM_EVENTS_URL must use https (plain http only for localhost or 127.0.0.1)",
+  );
+}
+
 /** Returns a function that sends one event, retrying in the background. Never throws. */
 export function createPlatformReporter(
   url: string,
