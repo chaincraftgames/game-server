@@ -36,6 +36,7 @@ import type {
   TurnEndServerMessage,
   TurnStartServerMessage,
 } from "@chaincraft/protocol";
+import type { SessionEvent } from "@chaincraft/protocol/platform";
 import {
   toGameMessage,
   toIssuedPrompt,
@@ -153,6 +154,9 @@ export interface HostedSession {
 export class SessionManager {
   private sessions = new Map<string, HostedSession>();
 
+  /** `onSessionEvent` is told when a game starts and when it ends. */
+  constructor(private readonly onSessionEvent?: (event: SessionEvent) => void) {}
+
   /** Create a new session for the given game and players. */
   async createSession(
     gameId: string,
@@ -166,11 +170,17 @@ export class SessionManager {
           this.pushPromptToAwaitedPlayers(sessionId, prompt),
         onMessage: (message) =>
           this.pushGameMessageToRecipients(sessionId, message),
-        onComplete: (outcome) =>
+        onComplete: (outcome) => {
           this.broadcast(sessionId, {
             type: "complete",
             data: outcome,
-          } satisfies GameCompleteServerMessage),
+          } satisfies GameCompleteServerMessage);
+          this.onSessionEvent?.({
+            type: "session-complete",
+            sessionId,
+            outcome: { winnerIds: outcome.winnerIds, reason: outcome.reason },
+          });
+        },
         onStateChange: (changes) => this.pushStateChanges(sessionId, changes),
         onActionForfeit: ({ playerId, actionId, inputId }) =>
           this.pushActionForfeit(sessionId, playerId, actionId, inputId),
@@ -494,6 +504,7 @@ export class SessionManager {
         session.starting = false;
       }
       this.syncAllPlayers(session);
+      this.onSessionEvent?.({ type: "session-started", sessionId: session.id });
     }
   }
 
