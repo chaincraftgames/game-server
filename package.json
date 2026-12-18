@@ -1,7 +1,7 @@
 {
   "name": "@chaincraft/game-server",
   "version": "0.1.0",
-  "description": "ChainCraft game server — hosts game sessions over REST + WebSocket",
+  "description": "ChainCraft game server \u2014 hosts game sessions over REST + WebSocket",
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -14,24 +14,24 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
+    "@chaincraft/compiler": "file:../game-builder/packages/compiler",
     "@chaincraft/gamedef": "file:../game-builder/packages/gamedef",
     "@chaincraft/protocol": "*",
     "@chaincraft/runtime": "file:../chaincraft-runtime",
     "@hono/node-server": "^1.13.0",
     "@hono/node-ws": "^1.1.0",
     "hono": "^4.7.0",
+    "js-yaml": "^4.2.0",
     "zod": "4.4.3"
   },
   "imports": {
     "#chaincraft/*.js": "./dist/*.js"
   },
   "devDependencies": {
-    "@chaincraft/compiler": "file:../game-builder/packages/compiler",
     "@types/jest": "^29.5.14",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.19.7",
     "jest": "^29.7.0",
-    "js-yaml": "^4.2.0",
     "rimraf": "^6.0.1",
     "ts-jest": "^29.4.14",
     "tsx": "^4.19.0",

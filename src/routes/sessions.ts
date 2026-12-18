@@ -18,9 +18,16 @@ import type {
   ServerErrorResponse,
   SessionErrorType,
 } from "@chaincraft/protocol";
-import { JoinSessionRequestSchema } from "@chaincraft/protocol/platform";
+import { timingSafeEqual } from "node:crypto";
+import { GAMEDEF_VERSION } from "@chaincraft/gamedef";
+import { COMPILER_VERSION } from "@chaincraft/compiler";
+import { RUNTIME_VERSION } from "@chaincraft/runtime";
+import {
+  CreateVersionSessionRequestSchema,
+  JoinSessionRequestSchema,
+} from "@chaincraft/protocol/platform";
+import type { RemoteSpecLoader } from "#chaincraft/remote-spec-loader.js";
 import type {
-  CreateSessionRequest,
   CreateSessionResponse,
   JoinSessionResponse,
   ListGamesResponse,
@@ -40,9 +47,31 @@ function httpStatusFor(code: SessionErrorType): ContentfulStatusCode {
   }
 }
 
+/** Engine versions this server compiles and runs games with. */
+export const ENGINE_VERSIONS = {
+  gamedef: GAMEDEF_VERSION,
+  compiler: COMPILER_VERSION,
+  runtime: RUNTIME_VERSION,
+} as const;
+
+/** Compares two secrets in constant time. */
+function sameSecret(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export interface SessionRouteOptions {
+  /** Serves `POST /sessions`: games stored on the platform, fetched by hash. */
+  platform?: { loader: RemoteSpecLoader; apiSecret: string };
+  /** Serves `GET /games` and `POST /:gameId/session` from the local games directory. Development only. */
+  localGames?: boolean;
+}
+
 export function createSessionRoutes(
   loader: ModuleLoader,
   sessions: SessionManager,
+  options: SessionRouteOptions = { localGames: true },
 ) {
   const app = new Hono();
 
@@ -57,9 +86,51 @@ export function createSessionRoutes(
   });
 
   // ---------------------------------------------------------------------------
+  // REST route: POST / — Create a session for a game version stored on the platform.
+  // ---------------------------------------------------------------------------
+  app.post("/", async (c) => {
+    const platform = options.platform;
+    if (!platform)
+      throw new SessionError("game-not-found", "This server has no platform configured");
+    const header = c.req.header("Authorization") ?? "";
+    const given = header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+    if (!given || !sameSecret(given, platform.apiSecret))
+      throw new SessionError("unauthorized", "Platform API secret required");
+    const body = await c.req.json().catch(() => {
+      throw new SessionError("invalid-request", "Malformed JSON body");
+    });
+    const parsed = CreateVersionSessionRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new SessionError(
+        "invalid-request",
+        parsed.error.issues.map((i) => i.message).join(", "),
+      );
+    }
+    const { game, mode, seed } = parsed.data;
+    const module = await platform.loader.load(game.specHash);
+    const session = await sessions.createSession(game.versionId, module, {
+      // Play always gets a fresh secret seed; the schema refuses a seed outside playtest.
+      ...(mode === "playtest" && seed !== undefined ? { seed } : {}),
+      engine: ENGINE_VERSIONS,
+    });
+    return c.json({
+      sessionId: session.id,
+      joinCode: session.joinCode,
+      engine: ENGINE_VERSIONS,
+    } satisfies CreateSessionResponse);
+  });
+
+  /** Refuses the local-games routes when they are switched off. */
+  const requireLocalGames = createMiddleware(async (_c, next) => {
+    if (!options.localGames)
+      throw new SessionError("game-not-found", "Local games are disabled on this server");
+    await next();
+  });
+
+  // ---------------------------------------------------------------------------
   // REST route: GET /games — List available games.
   // ---------------------------------------------------------------------------
-  app.get("/games", async (c) => {
+  app.get("/games", requireLocalGames, async (c) => {
     const games = await loader.listGames();
     return c.json({ games } satisfies ListGamesResponse);
   });
@@ -67,8 +138,7 @@ export function createSessionRoutes(
   // ---------------------------------------------------------------------------
   // REST route: POST / - Create a new game session.
   // ---------------------------------------------------------------------------
-  app.post("/:gameId/session", async (c) => {
-    const body = await c.req.json<CreateSessionRequest>();
+  app.post("/:gameId/session", requireLocalGames, async (c) => {
     const { gameId } = c.req.param();
 
     // Allowlist check also keeps gameId from reaching the loader's file path unvetted.

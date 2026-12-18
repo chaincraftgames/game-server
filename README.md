@@ -62,7 +62,10 @@ npm start
 | `PORT`               | `3001`            | HTTP/WS listen port                 |
 | `GAMES_DIR`          | `<project>/games` | Directory scanned for `.yaml` specs |
 | `PLATFORM_EVENTS_URL` | none             | Where to report that games started and ended (see below). Must be https, except http to localhost or 127.0.0.1. Unset: nothing is reported |
-| `PLATFORM_EVENTS_SECRET` | none          | Shared secret sent with those reports. Required with `PLATFORM_EVENTS_URL` |
+| `PLATFORM_EVENTS_SECRET` | none          | Secret sent on every call to the platform: event reports and spec fetches. Required with `PLATFORM_EVENTS_URL` or `PLATFORM_URL` |
+| `PLATFORM_URL`       | none              | Platform base URL. Turns on `POST /sessions`, which fetches specs from `{PLATFORM_URL}/api/internal/specs/:specHash`. Must be https, except http to localhost or 127.0.0.1 |
+| `PLATFORM_API_SECRET` | none             | Secret the platform must send to `POST /sessions`, 16+ characters. Required with `PLATFORM_URL` |
+| `LOCAL_GAMES`        | `true`; `false` when `PLATFORM_URL` is set or `NODE_ENV=production` | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`, unauthenticated. Development only |
 
 ### Reporting results
 
@@ -84,7 +87,18 @@ GET /health
 → { status: "ok", games: string[] }
 ```
 
-### List available games
+### Create a session for a stored game version (platform)
+
+```
+POST /sessions
+Authorization: Bearer <PLATFORM_API_SECRET>
+Body: { game: { versionId: string, specHash: string }, mode: "play" | "playtest", seed?: number }
+→ { sessionId: string, joinCode: string, engine: { gamedef, compiler, runtime } }
+```
+
+The server fetches the spec by hash from the platform, checks that its sha256 matches, and compiles it on first use; compiled modules are cached by hash. `seed` is accepted only for playtests; every other session gets a secret random seed. `engine` is the versions this session is compiled and runs with. Errors: `unauthorized`, `invalid-request`, `game-not-found` (the platform has no such spec), `internal-error` (it couldn't be fetched or doesn't compile).
+
+### List available games (local games only)
 
 ```
 GET /sessions/games
@@ -93,7 +107,7 @@ GET /sessions/games
 
 ### Session lifecycle
 
-#### 1. Create a session
+#### 1. Create a session (local games only)
 
 ```
 POST /sessions/:gameId/session

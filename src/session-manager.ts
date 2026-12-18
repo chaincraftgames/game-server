@@ -36,7 +36,7 @@ import type {
   TurnEndServerMessage,
   TurnStartServerMessage,
 } from "@chaincraft/protocol";
-import type { SessionEvent } from "@chaincraft/protocol/platform";
+import type { EngineVersions, SessionEvent } from "@chaincraft/protocol/platform";
 import {
   toGameMessage,
   toIssuedPrompt,
@@ -59,6 +59,11 @@ interface PlayerInfo {
   stateChangeSeq: number;
   /** Id of the last prompt issued to this player; it is current while the player has a pending prompt. */
   promptSeq: number;
+}
+
+/** A secret, unpredictable 32-bit seed. */
+export function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0]!;
 }
 
 export class SessionError extends Error {
@@ -127,6 +132,10 @@ export interface HostedSession {
   gameId: string;
   /** How many players the game supports. */
   playerCount: PlayerCount;
+  /** Seeds the game's randomness. Secret: never sent to players. */
+  seed: number;
+  /** Engine versions the module was compiled and runs with; set for platform sessions. */
+  engine?: EngineVersions;
   /** The join code for the session. */
   joinCode: string;
   /** The game controller associated with this session. */
@@ -161,6 +170,7 @@ export class SessionManager {
   async createSession(
     gameId: string,
     module: CompiledGameModule,
+    options: { seed?: number; engine?: EngineVersions } = {},
   ): Promise<HostedSession> {
     const sessionId = this.createSessionId(gameId);
     const playerCount = module.metadata.playerCount;
@@ -203,6 +213,8 @@ export class SessionManager {
       playerCount,
       controller,
       joinCode: this.createJoinCode(),
+      seed: options.seed ?? randomSeed(),
+      ...(options.engine ? { engine: options.engine } : {}),
       playerTokensByPlayerId: new Map(),
       playerIdsByPlayerToken: new Map(),
       players: new Map(),
@@ -499,6 +511,7 @@ export class SessionManager {
         await session.controller.init(
           session.id,
           Array.from(session.players.keys()),
+          { seed: session.seed },
         );
       } finally {
         session.starting = false;
