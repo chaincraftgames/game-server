@@ -382,9 +382,13 @@ export class SessionManager {
     }
   }
 
-  /** Remove the WebSocket associated with the given player in the specified session. */
-  disconnect(sessionId: string, playerId: string): void {
-    this.sessions.get(sessionId)?.sockets.delete(playerId);
+  /**
+   * Forget a closed WebSocket. Does nothing if the player has since connected with another
+   * one: an old socket's close can arrive after its replacement registered.
+   */
+  disconnect(sessionId: string, playerId: string, ws: WSContext): void {
+    const sockets = this.sessions.get(sessionId)?.sockets;
+    if (sockets?.get(playerId) === ws) sockets.delete(playerId);
   }
 
   /**
