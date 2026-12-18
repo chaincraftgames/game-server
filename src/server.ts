@@ -46,8 +46,14 @@ if (PLATFORM_URL) {
   if (!PLATFORM_API_SECRET || PLATFORM_API_SECRET.length < 16)
     throw new Error('PLATFORM_URL needs PLATFORM_API_SECRET (16+ characters)');
 }
-/** The local games directory routes: on by default except in production. */
-const LOCAL_GAMES = (process.env.LOCAL_GAMES ?? (process.env.NODE_ENV === 'production' ? 'false' : 'true')) === 'true';
+if (PLATFORM_API_SECRET && !PLATFORM_URL)
+  throw new Error('PLATFORM_API_SECRET is set but PLATFORM_URL is not, so POST /sessions would be off');
+/**
+ * The unauthenticated local games directory routes, for development only. Off when a platform
+ * is configured or in production, unless LOCAL_GAMES=true says otherwise.
+ */
+const LOCAL_GAMES =
+  (process.env.LOCAL_GAMES ?? (PLATFORM_URL || process.env.NODE_ENV === 'production' ? 'false' : 'true')) === 'true';
 
 // ---------------------------------------------------------------------------
 // Bootstrap
@@ -65,7 +71,7 @@ const sessions = new SessionManager(
 app.use('*', cors({ origin: ALLOWED_ORIGINS }));
 
 // Health check
-app.get('/health', (c) => c.json({ status: 'ok', games: LOCAL_GAMES ? loader.listGames() : [] }));
+app.get('/health', async (c) => c.json({ status: 'ok', games: LOCAL_GAMES ? await loader.listGames() : [] }));
 
 // REST routes
 app.route(

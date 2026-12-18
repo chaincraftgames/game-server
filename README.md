@@ -65,7 +65,7 @@ npm start
 | `PLATFORM_EVENTS_SECRET` | none          | Secret sent on every call to the platform: event reports and spec fetches. Required with `PLATFORM_EVENTS_URL` or `PLATFORM_URL` |
 | `PLATFORM_URL`       | none              | Platform base URL. Turns on `POST /sessions`, which fetches specs from `{PLATFORM_URL}/api/internal/specs/:specHash`. Must be https, except http to localhost or 127.0.0.1 |
 | `PLATFORM_API_SECRET` | none             | Secret the platform must send to `POST /sessions`, 16+ characters. Required with `PLATFORM_URL` |
-| `LOCAL_GAMES`        | `true`, `false` in production | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`. Development only |
+| `LOCAL_GAMES`        | `true`; `false` when `PLATFORM_URL` is set or `NODE_ENV=production` | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`, unauthenticated. Development only |
 
 ### Reporting results
 

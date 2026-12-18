@@ -1,3 +1,4 @@
+import { jest } from "@jest/globals";
 import { fileURLToPath } from "url";
 import type { WSContext } from "hono/ws";
 import { IllegalActionError } from "@chaincraft/runtime";
@@ -131,6 +132,30 @@ describe("SessionManager.authenticate", () => {
     expect(() => manager.authenticate("nope", "alice", tokens.alice)).toThrow(
       expect.objectContaining({ errorType: "session-not-found" }),
     );
+  });
+});
+
+describe("SessionManager seeds", () => {
+  async function initOptions(seed?: number) {
+    const module = await loader.load("high-card");
+    const createSession = jest.spyOn(module, "createSession");
+    const manager = new SessionManager();
+    const session = await manager.createSession("high-card", module, seed === undefined ? {} : { seed });
+    for (const playerId of ["alice", "bob"]) await manager.join(session, session.joinCode, playerId);
+    await manager.updatePlayerStatus(session.id, "alice", "ready");
+    await manager.updatePlayerStatus(session.id, "bob", "ready");
+    expect(createSession).toHaveBeenCalledTimes(1);
+    return { options: createSession.mock.calls[0]![2], session };
+  }
+
+  it("passes a given seed to the game", async () => {
+    expect((await initOptions(1234)).options).toEqual({ seed: 1234 });
+  });
+
+  it("passes its own random seed to the game otherwise", async () => {
+    const { options, session } = await initOptions();
+    expect(options).toEqual({ seed: session.seed });
+    expect((await initOptions()).options).not.toEqual(options);
   });
 });
 
