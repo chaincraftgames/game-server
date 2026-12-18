@@ -152,6 +152,27 @@ describe("SessionManager session events", () => {
   });
 });
 
+describe("SessionManager.disconnect", () => {
+  it("stops sending to a closed socket", async () => {
+    const manager = new SessionManager();
+    const { session, sockets } = await joinedSession(manager);
+    manager.disconnect(session.id, "alice", sockets.alice.ws);
+    expect(session.sockets.has("alice")).toBe(false);
+  });
+
+  it("keeps the new socket when the old one closes after it connected", async () => {
+    const manager = new SessionManager();
+    const { session, sockets } = await joinedSession(manager);
+    const replacement = fakeSocket();
+    await manager.connect(session, "alice", replacement.ws);
+    manager.disconnect(session.id, "alice", sockets.alice.ws);
+
+    await manager.updatePlayerStatus(session.id, "alice", "ready");
+    await manager.updatePlayerStatus(session.id, "bob", "ready");
+    expect(replacement.frames.some((f) => f.type === "sync" && f.data.gameState)).toBe(true);
+  });
+});
+
 describe("SessionManager game start", () => {
   it("delivers initial state and prompt only via sync, with no earlier state-change or prompt frames", async () => {
     const manager = new SessionManager();

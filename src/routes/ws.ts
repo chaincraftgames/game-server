@@ -125,9 +125,9 @@ export function registerWsRoute(app: Hono, sessions: SessionManager) {
           }
         },
 
-        onClose() {
+        onClose(_evt, wsContext) {
           if (sessionId && playerId) {
-            sessions.disconnect(sessionId, playerId);
+            sessions.disconnect(sessionId, playerId, wsContext);
           }
         },
       };
