@@ -61,7 +61,7 @@ npm start
 |----------------------|-------------------|-------------------------------------|
 | `PORT`               | `3001`            | HTTP/WS listen port                 |
 | `GAMES_DIR`          | `<project>/games` | Directory scanned for `.yaml` specs |
-| `PLATFORM_EVENTS_URL` | none             | Where to report that games started and ended (see below). Unset: nothing is reported |
+| `PLATFORM_EVENTS_URL` | none             | Where to report that games started and ended (see below). Must be https, except http to localhost or 127.0.0.1. Unset: nothing is reported |
 | `PLATFORM_EVENTS_SECRET` | none          | Shared secret sent with those reports. Required with `PLATFORM_EVENTS_URL` |
 
 ### Reporting results
