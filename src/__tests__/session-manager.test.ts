@@ -3,7 +3,7 @@ import type { WSContext } from "hono/ws";
 import { IllegalActionError } from "@chaincraft/runtime";
 import { SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
-import { ClientMessageSchema } from "@chaincraft/protocol";
+import { ClientMessageSchema, REDACTED_PIECE_ID } from "@chaincraft/protocol";
 import type { SessionEvent } from "@chaincraft/protocol/platform";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 
@@ -350,6 +350,34 @@ describe("SessionManager.submitPromptResponses", () => {
 
     await expect(a).resolves.toBeUndefined();
     await expect(b).resolves.toBeUndefined();
+  });
+
+  it("attaches the piece to every state-change event that names a piece the player can see", async () => {
+    const manager = new SessionManager();
+    const { session, sockets } = await startedSession(manager);
+    const first = awaitedPlayer(session);
+    const value = firstOption(session, first);
+
+    await manager.submitPromptResponses(session.id, first, 1, [value]);
+
+    let named = 0;
+    for (const playerId of ["alice", "bob"]) {
+      const events = framesAfterLastSync(sockets[playerId])
+        .filter((f) => f.type === "state-change")
+        .flatMap((f) => f.data);
+      const refs = events.flatMap((e: any) =>
+        e.kind === "pieces:distributed" ? e.deals : "pieceId" in e && e.kind !== "piece:hidden" && e.kind !== "piece:property-changed" ? [e] : [],
+      );
+      for (const ref of refs) {
+        if (ref.pieceId === null || ref.pieceId === REDACTED_PIECE_ID) {
+          expect(ref.piece).toBeUndefined();
+        } else {
+          named++;
+          expect(ref.piece).toEqual(session.controller.projectStateForPlayer(playerId).gamepieces[ref.pieceId]);
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(0);
   });
 
   it("sends state changes before the next prompt frame", async () => {
