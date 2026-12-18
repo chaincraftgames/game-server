@@ -3,6 +3,8 @@
 // Each player gets only the events they may see; identities they can't see are redacted.
 // ---------------------------------------------------------------------------
 
+import type { ProjectedGamepiece } from "./state.js";
+
 /** Piece id sent in place of a piece the receiving player isn't allowed to identify. */
 export const REDACTED_PIECE_ID = "__redacted__";
 
@@ -29,10 +31,22 @@ export interface InventoryLocation {
 }
 
 /**
+ * Carried by events after which a piece may be newly visible to the receiving player.
+ * Lets a client show a revealed, drawn or dealt piece without resyncing.
+ */
+export interface WithPiece {
+  /**
+   * The piece as this player may see it, same as its entry in `ProjectedState.gamepieces`, as of
+   * the end of the batch. Omitted when this player can't see the piece.
+   */
+  piece?: ProjectedGamepiece;
+}
+
+/**
  * A piece moved between inventories or within one.
  * `pieceId` is `REDACTED_PIECE_ID` when the destination hides the piece from this player.
  */
-export interface PieceMovedEvent {
+export interface PieceMovedEvent extends WithPiece {
   kind: "piece:moved";
   pieceId: string;
   from: InventoryLocation;
@@ -46,10 +60,10 @@ export interface PieceMovedEvent {
 export interface PiecesDistributedEvent {
   kind: "pieces:distributed";
   from: InventoryLocation;
-  deals: Array<{ pieceId: string; to: InventoryLocation }>;
+  deals: Array<{ pieceId: string; to: InventoryLocation } & WithPiece>;
 }
 
-export interface PieceFlippedEvent {
+export interface PieceFlippedEvent extends WithPiece {
   kind: "piece:flipped";
   pieceId: string;
   faceUp: boolean;
@@ -85,7 +99,7 @@ export interface PiecePropertyChangedEvent {
 }
 
 /** A piece was revealed. Sent only to players in the new audience. */
-export interface PieceRevealedEvent {
+export interface PieceRevealedEvent extends WithPiece {
   kind: "piece:revealed";
   pieceId: string;
   visibleTo: string[] | "all";
@@ -107,7 +121,7 @@ export interface InventoryShuffledEvent {
  * The top of a top-revealed stack may have changed. Sent at the end of a batch, once per touched
  * stack, with the final top: `null` when empty, `REDACTED_PIECE_ID` when this player can't see it.
  */
-export interface InventoryTopChangedEvent {
+export interface InventoryTopChangedEvent extends WithPiece {
   kind: "inventory:top-changed";
   inventory: InventoryRef;
   pieceId: string | null;
