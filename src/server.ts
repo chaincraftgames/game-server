@@ -15,6 +15,7 @@ import { fileURLToPath } from 'url';
 import { SpecModuleLoader } from '#chaincraft/spec-module-loader.js';
 import { checkEventsUrl, createPlatformReporter } from '#chaincraft/platform-events.js';
 import { SessionManager } from '#chaincraft/session-manager.js';
+import { RemoteSpecLoader } from '#chaincraft/remote-spec-loader.js';
 import { createSessionRoutes } from './routes/sessions.js';
 import { registerWsRoute } from './routes/ws.js';
 
@@ -37,6 +38,23 @@ if (PLATFORM_EVENTS_URL && !PLATFORM_EVENTS_SECRET)
   throw new Error('PLATFORM_EVENTS_URL needs PLATFORM_EVENTS_SECRET');
 if (PLATFORM_EVENTS_URL) checkEventsUrl(PLATFORM_EVENTS_URL);
 
+/** Where `POST /sessions` fetches specs; the same secret as events authenticates it. */
+const { PLATFORM_URL, PLATFORM_API_SECRET } = process.env;
+if (PLATFORM_URL) {
+  checkEventsUrl(PLATFORM_URL, 'PLATFORM_URL');
+  if (!PLATFORM_EVENTS_SECRET) throw new Error('PLATFORM_URL needs PLATFORM_EVENTS_SECRET');
+  if (!PLATFORM_API_SECRET || PLATFORM_API_SECRET.length < 16)
+    throw new Error('PLATFORM_URL needs PLATFORM_API_SECRET (16+ characters)');
+}
+if (PLATFORM_API_SECRET && !PLATFORM_URL)
+  throw new Error('PLATFORM_API_SECRET is set but PLATFORM_URL is not, so POST /sessions would be off');
+/**
+ * The unauthenticated local games directory routes, for development only. Off when a platform
+ * is configured or in production, unless LOCAL_GAMES=true says otherwise.
+ */
+const LOCAL_GAMES =
+  (process.env.LOCAL_GAMES ?? (PLATFORM_URL || process.env.NODE_ENV === 'production' ? 'false' : 'true')) === 'true';
+
 // ---------------------------------------------------------------------------
 // Bootstrap
 // ---------------------------------------------------------------------------
@@ -53,10 +71,23 @@ const sessions = new SessionManager(
 app.use('*', cors({ origin: ALLOWED_ORIGINS }));
 
 // Health check
-app.get('/health', (c) => c.json({ status: 'ok', games: loader.listGames() }));
+app.get('/health', async (c) => c.json({ status: 'ok', games: LOCAL_GAMES ? await loader.listGames() : [] }));
 
 // REST routes
-app.route('/sessions', createSessionRoutes(loader, sessions));
+app.route(
+  '/sessions',
+  createSessionRoutes(loader, sessions, {
+    localGames: LOCAL_GAMES,
+    ...(PLATFORM_URL && PLATFORM_EVENTS_SECRET && PLATFORM_API_SECRET
+      ? {
+          platform: {
+            loader: new RemoteSpecLoader({ platformUrl: PLATFORM_URL, secret: PLATFORM_EVENTS_SECRET }),
+            apiSecret: PLATFORM_API_SECRET,
+          },
+        }
+      : {}),
+  }),
+);
 
 // WebSocket route
 const { injectWebSocket } = registerWsRoute(app, sessions);
