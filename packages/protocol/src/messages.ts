@@ -87,10 +87,18 @@ export const ClientUndoMessage = z.object({
 });
 export type ClientUndoMessage = z.infer<typeof ClientUndoMessage>;
 
+/** Asks the server for a fresh `sync`. Use instead of reconnecting when the view may be stale. */
+export const ClientResyncMessage = z.object({
+  type: z.literal("resync"),
+  data: z.object({}).optional(),
+});
+export type ClientResyncMessage = z.infer<typeof ClientResyncMessage>;
+
 export const ClientMessageSchema = z.discriminatedUnion("type", [
   PlayerStatusUpdateMessage,
   ClientPromptResponseMessage,
   ClientUndoMessage,
+  ClientResyncMessage,
 ]);
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
@@ -99,7 +107,8 @@ export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 // ---------------------------------------------------------------------------
 
 /**
- * Full catch-up, sent when a player connects or reconnects. Absent fields mean "none".
+ * Full catch-up, sent when a player connects or reconnects and in reply to `resync`.
+ * Absent fields mean "none".
  * The `*Seq` values are the last sequence numbers already covered, so later `state-change`
  * and `message` frames continue from them.
  */

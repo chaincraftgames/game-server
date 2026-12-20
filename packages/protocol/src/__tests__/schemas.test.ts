@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import {
   ClientMessageSchema,
   ClientPromptResponseMessage,
+  ClientResyncMessage,
   ClientUndoMessage,
   MAX_PROMPT_RESPONSES,
   PlayerStatusUpdateMessage,
@@ -91,6 +92,25 @@ describe("ClientUndoMessage", () => {
     const msg = { ...undo, data: {} };
     expect(ClientUndoMessage.safeParse(msg).success).toBe(false);
     expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+  });
+});
+
+describe("ClientResyncMessage", () => {
+  it("parses with or without data", () => {
+    for (const msg of [{ type: "resync" }, { type: "resync", data: {} }]) {
+      expect(ClientResyncMessage.safeParse(msg).success).toBe(true);
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    }
+  });
+
+  it("strips unknown keys in data, like the other schemas", () => {
+    const parsed = ClientMessageSchema.safeParse({ type: "resync", data: { junk: 1 } });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data).toEqual({ type: "resync", data: {} });
+  });
+
+  it("rejects a non-object data", () => {
+    expect(ClientMessageSchema.safeParse({ type: "resync", data: 1 }).success).toBe(false);
   });
 });
 

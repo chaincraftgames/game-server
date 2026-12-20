@@ -72,8 +72,8 @@ npm start
 With `PLATFORM_EVENTS_URL` set, the server `POST`s a `SessionEvent` (from `@chaincraft/protocol/platform`) there when a game starts and when it ends, with `Authorization: Bearer <PLATFORM_EVENTS_SECRET>`:
 
 ```json
-{ "type": "session-started", "sessionId": "k3f9a" }
-{ "type": "session-complete", "sessionId": "k3f9a", "outcome": { "reason": "win-conditions", "winnerIds": ["alice"] } }
+{ "type": "session-started", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34" }
+{ "type": "session-complete", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34", "outcome": { "reason": "win-conditions", "winnerIds": ["alice"] } }
 ```
 
 Failed reports are retried for about three minutes, except when the platform refuses them (a 4xx answer). Waiting retries are lost if the server restarts.

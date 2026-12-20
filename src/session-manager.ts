@@ -172,7 +172,7 @@ export class SessionManager {
     module: CompiledGameModule,
     options: { seed?: number; engine?: EngineVersions } = {},
   ): Promise<HostedSession> {
-    const sessionId = this.createSessionId(gameId);
+    const sessionId = this.createSessionId();
     const playerCount = module.metadata.playerCount;
     const controller = new GameController(module, {
       events: {
@@ -295,42 +295,57 @@ export class SessionManager {
   ): Promise<void> {
     return this.runExclusive(session, () => {
       session.sockets.set(playerId, ws);
-
-      // Before init(), the controller has no state — send empty sync.
-      const initialized = session.controller.isInitialized;
-      const projectedState = initialized
-        ? session.controller.projectStateForPlayer(playerId)
-        : undefined;
-      const prompt = initialized
-        ? this.currentIssuedPrompt(session, playerId)
-        : undefined;
-      const turn = initialized ? session.controller.currentTurn : undefined;
-      const playerInfo = session.players.get(playerId);
-      const queuedMessages = playerInfo?.messageQueue ?? [];
-
-      // Send the sync message to the player.
-      ws.send(
-        JSON.stringify({
-          type: "sync",
-          data: {
-            protocolVersion: PROTOCOL_VERSION,
-            gameState: projectedState,
-            prompt,
-            turn,
-            messages: queuedMessages.map((m) =>
-              toGameMessage(m, session.players.size),
-            ),
-            stateChangeSeq: playerInfo?.stateChangeSeq ?? 0,
-            messageSeq: playerInfo?.messageSeq ?? 0,
-          },
-        } satisfies SyncServerMessage),
-      );
-
-      // Clear the queued messages for the player.
-      if (playerInfo) {
-        playerInfo.messageQueue = [];
-      }
+      this.sendSync(session, playerId, ws);
     });
+  }
+
+  /** Send the player a fresh sync on their current socket, in place of a reconnect. */
+  resync(sessionId: string, playerId: string, ws: WSContext): Promise<void> {
+    const session = this.sessions.get(sessionId);
+    if (!session) return Promise.reject(new SessionError("session-not-found"));
+    return this.runExclusive(session, () => {
+      this.sendSync(session, playerId, ws);
+    });
+  }
+
+  /** Build and send a sync, then clear the player's queued messages. Call inside `runExclusive`. */
+  private sendSync(
+    session: HostedSession,
+    playerId: string,
+    ws: WSContext,
+  ): void {
+    // Before init(), the controller has no state — send empty sync.
+    const initialized = session.controller.isInitialized;
+    const projectedState = initialized
+      ? session.controller.projectStateForPlayer(playerId)
+      : undefined;
+    const prompt = initialized
+      ? this.currentIssuedPrompt(session, playerId)
+      : undefined;
+    const turn = initialized ? session.controller.currentTurn : undefined;
+    const playerInfo = session.players.get(playerId);
+    const queuedMessages = playerInfo?.messageQueue ?? [];
+
+    ws.send(
+      JSON.stringify({
+        type: "sync",
+        data: {
+          protocolVersion: PROTOCOL_VERSION,
+          gameState: projectedState,
+          prompt,
+          turn,
+          messages: queuedMessages.map((m) =>
+            toGameMessage(m, session.players.size),
+          ),
+          stateChangeSeq: playerInfo?.stateChangeSeq ?? 0,
+          messageSeq: playerInfo?.messageSeq ?? 0,
+        },
+      } satisfies SyncServerMessage),
+    );
+
+    if (playerInfo) {
+      playerInfo.messageQueue = [];
+    }
   }
 
   /** Apply a player's answer sequence, starting at their pending prompt. */
@@ -678,12 +693,9 @@ export class SessionManager {
     this.broadcast(sessionId, message);
   }
 
-  /** Generate a short random session id prefixed with the game ID. */
-  private createSessionId(gameId: string): string {
-    // Sessions are short-lived so 5 random chars (36^5 ≈ 60M) keeps collision risk negligible.
-    return Array.from(crypto.getRandomValues(new Uint8Array(5)))
-      .map((b) => (b % 36).toString(36))
-      .join("");
+  /** The platform keeps session ids forever, so they must never repeat. */
+  private createSessionId(): string {
+    return crypto.randomUUID();
   }
 
   /** Generate a short random join code. */

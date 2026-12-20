@@ -1,5 +1,6 @@
 import { jest } from "@jest/globals";
 import { fileURLToPath } from "url";
+import { jest } from "@jest/globals";
 import type { WSContext } from "hono/ws";
 import { IllegalActionError } from "@chaincraft/runtime";
 import { SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
@@ -67,6 +68,17 @@ describe("toErrorPayload", () => {
       message: "rejected",
       details: { index: 0, inputId: "faceValue", message: "Bid higher" },
     });
+  });
+});
+
+describe("SessionManager.createSession", () => {
+  it("gives every session its own UUID", async () => {
+    const manager = new SessionManager();
+    const module = await loader.load("high-card");
+    const a = await manager.createSession("high-card", module);
+    const b = await manager.createSession("high-card", module);
+    expect(a.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(b.id).not.toBe(a.id);
   });
 });
 
@@ -174,6 +186,22 @@ describe("SessionManager session events", () => {
     const complete = sockets.alice.frames.find((f) => f.type === "complete");
     expect(complete).toBeDefined();
     expect(events.slice(1)).toEqual([{ type: "session-complete", sessionId: session.id, outcome: complete!.data }]);
+  });
+
+  it("starts once and reports one start when players send ready at the same time", async () => {
+    const events: SessionEvent[] = [];
+    const manager = new SessionManager((e) => events.push(e));
+    const { session } = await joinedSession(manager);
+    const init = jest.spyOn(session.controller, "init");
+
+    await Promise.all([
+      manager.updatePlayerStatus(session.id, "alice", "ready"),
+      manager.updatePlayerStatus(session.id, "bob", "ready"),
+    ]);
+    await manager.updatePlayerStatus(session.id, "alice", "ready");
+
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([{ type: "session-started", sessionId: session.id }]);
   });
 });
 
@@ -549,8 +577,14 @@ describe("SessionManager.queryResponses (Liar's Dice makeBid)", () => {
     expect(results).toEqual([
       {
         kind: "next",
-        input: { id: "quantity", label: "Quantity", type: { kind: "number", min: 1, max: 30 } },
-        options: Array.from({ length: 28 }, (_, i) => i + 3),
+        input: {
+          id: "quantity",
+          label: "Quantity",
+          type: { kind: "number", min: 1, max: 30 },
+          validationMessage: "Bid no more dice than are in play.",
+        },
+        // Two players hold 5 dice each, so quantities above 10 are illegal.
+        options: Array.from({ length: 8 }, (_, i) => i + 3),
       },
       {
         kind: "next",

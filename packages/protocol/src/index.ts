@@ -21,3 +21,4 @@ export * from "./prompts.js";
 export * from "./messages.js";
 export * from "./rest.js";
 export * from "./errors.js";
+export * from "./connection.js";

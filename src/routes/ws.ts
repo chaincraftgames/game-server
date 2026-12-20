@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // WebSocket route — game session event transport.
 //
-// Client connects: ws://host/sessions/:sessionId/ws?playerId=alice
+// Client connects: ws://host/sessions/:sessionId/ws?playerId=alice&playerToken=<token>
+// (see wsPath and WS_QUERY_* in @chaincraft/protocol)
 // Server → Client: ServerMessage (see @chaincraft/protocol)
 // Client → Server: ClientMessage (Zod-validated, see @chaincraft/protocol)
 // ---------------------------------------------------------------------------
@@ -9,7 +10,12 @@
 import { createNodeWebSocket } from "@hono/node-ws";
 import type { Hono } from "hono";
 import { SessionManager, toErrorPayload } from "#chaincraft/session-manager.js";
-import { ClientMessageSchema } from "@chaincraft/protocol";
+import {
+  ClientMessageSchema,
+  POLICY_CLOSE_CODE,
+  WS_QUERY_PLAYER_ID,
+  WS_QUERY_PLAYER_TOKEN,
+} from "@chaincraft/protocol";
 import type {
   ErrorPayload,
   GameErrorServerMessage,
@@ -29,8 +35,8 @@ export function registerWsRoute(app: Hono, sessions: SessionManager) {
     "/sessions/:sessionId/ws",
     upgradeWebSocket((wsContext) => {
       const sessionId = wsContext.req.param("sessionId");
-      const playerId = wsContext.req.query("playerId");
-      const playerToken = wsContext.req.query("playerToken");
+      const playerId = wsContext.req.query(WS_QUERY_PLAYER_ID);
+      const playerToken = wsContext.req.query(WS_QUERY_PLAYER_TOKEN);
       // Messages can arrive before a rejected socket finishes closing.
       let authenticated = false;
 
@@ -41,7 +47,7 @@ export function registerWsRoute(app: Hono, sessions: SessionManager) {
               code: "invalid-request",
               message: "sessionId, playerId and playerToken required",
             });
-            wsContext.close(1008, "Missing params");
+            wsContext.close(POLICY_CLOSE_CODE, "Missing params");
             return;
           }
           let session;
@@ -49,7 +55,7 @@ export function registerWsRoute(app: Hono, sessions: SessionManager) {
             session = sessions.authenticate(sessionId, playerId, playerToken);
           } catch (e) {
             sendError(wsContext, toErrorPayload(e, "internal-error"));
-            wsContext.close(1008, "Not authorized");
+            wsContext.close(POLICY_CLOSE_CODE, "Not authorized");
             return;
           }
           authenticated = true;
@@ -113,6 +119,9 @@ export function registerWsRoute(app: Hono, sessions: SessionManager) {
                 break;
               case "undo":
                 await sessions.undo(sessionId, playerId, msg.data.promptId);
+                break;
+              case "resync":
+                await sessions.resync(sessionId, playerId, wsContext);
                 break;
               default:
                 msg satisfies never;

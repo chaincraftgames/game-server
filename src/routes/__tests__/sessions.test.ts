@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { SessionManager } from "#chaincraft/session-manager.js";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 import { createSessionRoutes } from "#chaincraft/routes/sessions.js";
-import { MAX_QUERIES } from "@chaincraft/protocol";
+import { MAX_QUERIES, queryPath } from "@chaincraft/protocol";
 
 const GAMES_DIR = fileURLToPath(new URL("../../../games", import.meta.url));
 
@@ -100,7 +100,7 @@ describe("REST POST /sessions/:sessionId/query", () => {
     await sessions.updatePlayerStatus(sessionId, "bob", "ready");
     const session = sessions.getSession(sessionId)!;
     const awaited = session.controller.currentPrompt!.awaiting;
-    const path = `/sessions/${sessionId}/query`;
+    const path = queryPath(sessionId);
     return { app, session, tokens, awaited, path };
   }
 
@@ -130,7 +130,7 @@ describe("REST POST /sessions/:sessionId/query", () => {
     await expectError(await postJson(app, path, body, "not-a-token"), 401, "unauthorized");
     await expectError(await postJson(app, path, body, other.tokens[other.awaited]), 401, "unauthorized");
     await expectError(
-      await postJson(app, "/sessions/nope/query", body, tokens[awaited]),
+      await postJson(app, queryPath("nope"), body, tokens[awaited]),
       401,
       "unauthorized",
     );
