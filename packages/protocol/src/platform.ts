@@ -44,8 +44,8 @@ export const SpecHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /**
  * Body of `POST /sessions`: opens a session for one stored game version. Sent by the platform
- * with its API secret as a bearer token. The server fetches the spec by hash from
- * `GET {PLATFORM_URL}/api/internal/specs/:specHash` and checks the hash before compiling it.
+ * with its API secret as a bearer token. The server gets the spec from its spec source and
+ * checks the hash before compiling it.
  */
 export const CreateVersionSessionRequestSchema = z.object({
   game: z.object({
