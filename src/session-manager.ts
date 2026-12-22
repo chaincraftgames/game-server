@@ -334,6 +334,7 @@ export class SessionManager {
           gameState: projectedState,
           prompt,
           turn,
+          outcome: session.controller.outcome,
           messages: queuedMessages.map((m) =>
             toGameMessage(m, session.players.size),
           ),
@@ -549,6 +550,7 @@ export class SessionManager {
             gameState: session.controller.projectStateForPlayer(playerId),
             prompt,
             turn: session.controller.currentTurn,
+            outcome: session.controller.outcome,
             messages: [],
             stateChangeSeq: playerInfo?.stateChangeSeq ?? 0,
             messageSeq: playerInfo?.messageSeq ?? 0,

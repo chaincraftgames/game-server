@@ -123,6 +123,8 @@ export interface SyncServerMessage {
     prompt?: IssuedPrompt;
     /** The active turn; absent between turns, before start and after completion. */
     turn?: TurnInfo;
+    /** The result, once the game has ended. The same as in `complete`, which isn't sent again. */
+    outcome?: GameOutcome;
     /** Messages this player missed while disconnected. */
     messages: GameMessage[];
     stateChangeSeq: number;

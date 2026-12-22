@@ -51,6 +51,15 @@ async function startedSession(manager: SessionManager, gameId?: string) {
   return joined;
 }
 
+/** Answers every prompt with its first option until the game is over. */
+async function playToEnd(manager: SessionManager, session: HostedSession) {
+  for (let i = 0; i < 100 && session.controller.pendingPrompts.size; i++) {
+    const [playerId, prompt] = [...session.controller.pendingPrompts][0];
+    const answer = prompt.options?.[0];
+    await manager.submitPromptResponses(session.id, playerId, session.players.get(playerId)!.promptSeq, [answer]);
+  }
+}
+
 function framesAfterLastSync(socket: FakeSocket) {
   const lastSync = socket.frames.map((f) => f.type).lastIndexOf("sync");
   return socket.frames.slice(lastSync + 1);
@@ -178,11 +187,7 @@ describe("SessionManager session events", () => {
     const { session, sockets } = await startedSession(manager);
     expect(events).toEqual([{ type: "session-started", sessionId: session.id }]);
 
-    for (let i = 0; i < 100 && session.controller.pendingPrompts.size; i++) {
-      const [playerId, prompt] = [...session.controller.pendingPrompts][0];
-      const answer = prompt.options?.[0];
-      await manager.submitPromptResponses(session.id, playerId, session.players.get(playerId)!.promptSeq, [answer]);
-    }
+    await playToEnd(manager, session);
     const complete = sockets.alice.frames.find((f) => f.type === "complete");
     expect(complete).toBeDefined();
     expect(events.slice(1)).toEqual([{ type: "session-complete", sessionId: session.id, outcome: complete!.data }]);
@@ -275,6 +280,28 @@ describe("SessionManager game start", () => {
       const gameSync = sockets[playerId].frames.filter((f) => f.type === "sync").at(-1)!;
       expect(gameSync.data.turn).toEqual(turn);
     }
+  });
+});
+
+describe("SessionManager sync after the game has ended", () => {
+  it("carries the outcome on reconnect and resync, and not before the end", async () => {
+    const manager = new SessionManager();
+    const { session, sockets } = await startedSession(manager);
+    expect(sockets.alice.frames.filter((f) => f.type === "sync").some((f) => "outcome" in f.data)).toBe(false);
+
+    // Bob is offline when the game ends, so they never get the complete frame.
+    manager.disconnect(session.id, "bob", sockets.bob.ws);
+    await playToEnd(manager, session);
+    const complete = sockets.alice.frames.find((f) => f.type === "complete")!;
+    expect(sockets.bob.frames.some((f) => f.type === "complete")).toBe(false);
+
+    const reconnect = fakeSocket();
+    await manager.connect(session, "bob", reconnect.ws);
+    expect(reconnect.frames[0]).toMatchObject({ type: "sync", data: { outcome: complete.data } });
+    expect(reconnect.frames[0].data.prompt).toBeUndefined();
+
+    await manager.resync(session.id, "alice", sockets.alice.ws);
+    expect(sockets.alice.frames.at(-1)).toMatchObject({ type: "sync", data: { outcome: complete.data } });
   });
 });
 
