@@ -2,7 +2,7 @@ import { createServer } from "http";
 import type { AddressInfo } from "net";
 import { jest } from "@jest/globals";
 import type { SessionEvent } from "@chaincraft/protocol/platform";
-import { checkEventsUrl, createPlatformReporter } from "#chaincraft/platform-events.js";
+import { checkEventsUrl, createPlatformReporter } from "#chaincraft/platform/events.js";
 
 const event: SessionEvent = {
   type: "session-complete",

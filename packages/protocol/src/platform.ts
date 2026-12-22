@@ -14,7 +14,14 @@ export interface ListGamesResponse {
   games: string[];
 }
 
-export const CreateSessionRequestSchema = z.object({});
+/** Seeds a session's randomness: an unsigned 32-bit integer. */
+export const SeedSchema = z.number().int().min(0).max(0xffffffff);
+
+/** Body of the local-games `POST /sessions/:gameId/session`. Development only. */
+export const CreateSessionRequestSchema = z.object({
+  /** Replays a run with the same randomness. Random when absent. */
+  seed: SeedSchema.optional(),
+});
 export type CreateSessionRequest = z.infer<typeof CreateSessionRequestSchema>;
 
 /** Engine versions a session was compiled and runs with. */
@@ -48,10 +55,10 @@ export const CreateVersionSessionRequestSchema = z.object({
   }),
   mode: z.enum(["play", "playtest"]),
   /**
-   * Playtest only, so a run can be reproduced. Play always gets a secret random seed from
-   * the server.
+   * Playtest only, so a run can be reproduced: the caller picks and keeps it. Play always gets
+   * a secret random seed from the server.
    */
-  seed: z.number().int().min(0).max(0xffffffff).optional(),
+  seed: SeedSchema.optional(),
 }).refine((r) => r.seed === undefined || r.mode === "playtest", {
   message: "seed is only accepted with mode playtest",
   path: ["seed"],
