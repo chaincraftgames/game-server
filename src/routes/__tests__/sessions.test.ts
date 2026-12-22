@@ -9,7 +9,7 @@ const GAMES_DIR = fileURLToPath(new URL("../../../games", import.meta.url));
 
 function createApp(sessions = new SessionManager()) {
   const app = new Hono();
-  app.route("/sessions", createSessionRoutes(new SpecModuleLoader(GAMES_DIR), sessions));
+  app.route("/sessions", createSessionRoutes(sessions, { localGames: new SpecModuleLoader(GAMES_DIR) }));
   return app;
 }
 
@@ -45,6 +45,23 @@ describe("REST session routes", () => {
   it("does not let a gameId escape the games directory", async () => {
     const res = await postJson(createApp(), "/sessions/..%2Fpackage/session", {});
     await expectError(res, 404, "game-not-found");
+  });
+
+  it("uses the seed a local session is created with, and a random one otherwise", async () => {
+    const sessions = new SessionManager();
+    const app = createApp(sessions);
+    const create = async (body: unknown) =>
+      ((await (await postJson(app, "/sessions/high-card/session", body)).json()) as { sessionId: string }).sessionId;
+    expect(sessions.getSession(await create({ seed: 1234 }))!.seed).toBe(1234);
+    const random = new Set([await create({}), await create({})].map((id) => sessions.getSession(id)!.seed));
+    expect(random.size).toBe(2);
+  });
+
+  it("returns invalid-request for a bad local create body", async () => {
+    const app = createApp();
+    await expectError(await postJson(app, "/sessions/high-card/session", { seed: -1 }), 400, "invalid-request");
+    await expectError(await postJson(app, "/sessions/high-card/session", { seed: 1.5 }), 400, "invalid-request");
+    await expectError(await postJson(app, "/sessions/high-card/session", "{"), 400, "invalid-request");
   });
 
   it("returns session-not-found when joining an unknown session", async () => {

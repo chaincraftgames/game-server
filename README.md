@@ -25,7 +25,7 @@ Output goes to `dist/`. For iterative development, use the dev server instead (s
 
 ## Adding Games
 
-Games are YAML spec files placed in the `games/` directory. The filename (without extension) becomes the game ID used in all API calls.
+In development, games are YAML spec files in the `games/` directory. The filename (without extension) becomes the game ID used in the local-games API calls.
 
 ```
 games/
@@ -55,6 +55,22 @@ npm run build
 npm start
 ```
 
+### As a library
+
+`createGameServer` takes the adapters a host supplies; the env-based `npm start` is one such host.
+
+```ts
+import { bearerAuth, createGameServer, FileSpecSource } from "@chaincraft/game-server";
+
+createGameServer({
+  specSource: new FileSpecSource("./specs"), // or your own SpecSource
+  auth: bearerAuth(process.env.API_SECRET!), // or any (request) => boolean
+  eventSink: (event) => console.log(event),  // optional: session-started / session-complete
+}).listen(3001);
+```
+
+A `SpecSource` returns a version's spec as stored (one UTF-8 YAML document), or `null` when it has none. The server checks the bytes against `specHash`, then validates, compiles and caches the module by hash, so a source needn't be trusted.
+
 ### Configuration
 
 | Environment variable | Default           | Description                         |
@@ -65,7 +81,9 @@ npm start
 | `PLATFORM_EVENTS_SECRET` | none          | Secret sent on every call to the platform: event reports and spec fetches. Required with `PLATFORM_EVENTS_URL` or `PLATFORM_URL` |
 | `PLATFORM_URL`       | none              | Platform base URL. Turns on `POST /sessions`, which fetches specs from `{PLATFORM_URL}/api/internal/specs/:specHash`. Must be https, except http to localhost or 127.0.0.1 |
 | `PLATFORM_API_SECRET` | none             | Secret the platform must send to `POST /sessions`, 16+ characters. Required with `PLATFORM_URL` |
-| `LOCAL_GAMES`        | `true`; `false` when `PLATFORM_URL` is set or `NODE_ENV=production` | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`, unauthenticated. Development only |
+| `SPECS_DIR`          | none              | Self-hosting: serve `POST /sessions` from `<SPECS_DIR>/<versionId>.yaml`. Not with `PLATFORM_URL` |
+| `API_SECRET`         | none              | Secret callers must send to `POST /sessions`, 16+ characters. Required with `SPECS_DIR` |
+| `LOCAL_GAMES`        | `true`; `false` when `PLATFORM_URL` or `SPECS_DIR` is set or `NODE_ENV=production` | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`, unauthenticated. Development only |
 
 ### Reporting results
 
@@ -96,7 +114,7 @@ Body: { game: { versionId: string, specHash: string }, mode: "play" | "playtest"
 → { sessionId: string, joinCode: string, engine: { gamedef, compiler, runtime } }
 ```
 
-The server fetches the spec by hash from the platform, checks that its sha256 matches, and compiles it on first use; compiled modules are cached by hash. `seed` is accepted only for playtests; every other session gets a secret random seed. `engine` is the versions this session is compiled and runs with. Errors: `unauthorized`, `invalid-request`, `game-not-found` (the platform has no such spec), `internal-error` (it couldn't be fetched or doesn't compile).
+The server fetches the spec by hash from the platform, checks that its sha256 matches, and compiles it on first use; compiled modules are cached by hash. `seed` is accepted only for playtests; every other session gets a secret random seed, which is never reported. To be able to replay a playtest, pick its seed and keep it. `engine` is the versions this session is compiled and runs with. Errors: `unauthorized`, `invalid-request`, `game-not-found` (the platform has no such spec), `internal-error` (it couldn't be fetched or doesn't compile).
 
 ### List available games (local games only)
 
@@ -111,9 +129,11 @@ GET /sessions/games
 
 ```
 POST /sessions/:gameId/session
-Body: {}
+Body: { seed?: number }
 → { sessionId: string, joinCode: string }
 ```
+
+`seed` (unsigned 32-bit integer) replays a run with the same randomness; without it the seed is random and not reported.
 
 #### 2. Join a session
 

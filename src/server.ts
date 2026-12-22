@@ -1,103 +1,53 @@
 // ---------------------------------------------------------------------------
-// Game Server — entry point.
+// Game Server — entry point configured from environment variables.
 //
-// Hono on Node with @hono/node-ws for WebSocket support.
-// Uses SpecModuleLoader (dev/playtest) to load games from a local directory.
+// Spec source: the ChainCraft platform (PLATFORM_URL) or a directory of specs
+// (SPECS_DIR), at most one. Local games from GAMES_DIR are for development.
 // ---------------------------------------------------------------------------
-
-import { serve } from '@hono/node-server';
-import { Hono } from 'hono';
-import { cors } from 'hono/cors';
 
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
+import { bearerAuth } from '#chaincraft/auth.js';
+import { FileSpecSource } from '#chaincraft/file-spec-source.js';
+import { createGameServer } from '#chaincraft/game-server.js';
+import { platformFromEnv } from '#chaincraft/platform/config.js';
 import { SpecModuleLoader } from '#chaincraft/spec-module-loader.js';
-import { checkEventsUrl, createPlatformReporter } from '#chaincraft/platform-events.js';
-import { SessionManager } from '#chaincraft/session-manager.js';
-import { RemoteSpecLoader } from '#chaincraft/remote-spec-loader.js';
-import { createSessionRoutes } from './routes/sessions.js';
-import { registerWsRoute } from './routes/ws.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:3021')
+const PORT = parseInt(process.env.PORT ?? '3001', 10);
+const GAMES_DIR = process.env.GAMES_DIR ?? join(__dirname, '../games');
+const CORS_ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:3021')
   .split(',')
   .map((origin) => origin.trim())
   .filter((origin) => origin.length > 0);
 
-// ---------------------------------------------------------------------------
-// Configuration
-// ---------------------------------------------------------------------------
+const platform = platformFromEnv(process.env);
 
-const PORT = parseInt(process.env.PORT ?? '3001', 10);
-const GAMES_DIR = process.env.GAMES_DIR ?? join(__dirname, '../games');
-const { PLATFORM_EVENTS_URL, PLATFORM_EVENTS_SECRET } = process.env;
-if (PLATFORM_EVENTS_URL && !PLATFORM_EVENTS_SECRET)
-  throw new Error('PLATFORM_EVENTS_URL needs PLATFORM_EVENTS_SECRET');
-if (PLATFORM_EVENTS_URL) checkEventsUrl(PLATFORM_EVENTS_URL);
+const { SPECS_DIR, API_SECRET } = process.env;
+if (SPECS_DIR && platform.specSource) throw new Error('Set SPECS_DIR or PLATFORM_URL, not both');
+if (SPECS_DIR && !API_SECRET) throw new Error('SPECS_DIR needs API_SECRET (16+ characters)');
+if (API_SECRET && !SPECS_DIR) throw new Error('API_SECRET is set but SPECS_DIR is not, so POST /sessions would be off');
+const files = SPECS_DIR ? { specSource: new FileSpecSource(SPECS_DIR), auth: bearerAuth(API_SECRET!) } : {};
 
-/** Where `POST /sessions` fetches specs; the same secret as events authenticates it. */
-const { PLATFORM_URL, PLATFORM_API_SECRET } = process.env;
-if (PLATFORM_URL) {
-  checkEventsUrl(PLATFORM_URL, 'PLATFORM_URL');
-  if (!PLATFORM_EVENTS_SECRET) throw new Error('PLATFORM_URL needs PLATFORM_EVENTS_SECRET');
-  if (!PLATFORM_API_SECRET || PLATFORM_API_SECRET.length < 16)
-    throw new Error('PLATFORM_URL needs PLATFORM_API_SECRET (16+ characters)');
-}
-if (PLATFORM_API_SECRET && !PLATFORM_URL)
-  throw new Error('PLATFORM_API_SECRET is set but PLATFORM_URL is not, so POST /sessions would be off');
 /**
- * The unauthenticated local games directory routes, for development only. Off when a platform
+ * The unauthenticated local games routes, for development only. Off when a spec source
  * is configured or in production, unless LOCAL_GAMES=true says otherwise.
  */
 const LOCAL_GAMES =
-  (process.env.LOCAL_GAMES ?? (PLATFORM_URL || process.env.NODE_ENV === 'production' ? 'false' : 'true')) === 'true';
+  (process.env.LOCAL_GAMES ??
+    (platform.specSource || SPECS_DIR || process.env.NODE_ENV === 'production' ? 'false' : 'true')) === 'true';
 
-// ---------------------------------------------------------------------------
-// Bootstrap
-// ---------------------------------------------------------------------------
-
-const app = new Hono();
-const loader = new SpecModuleLoader(GAMES_DIR);
-const sessions = new SessionManager(
-  PLATFORM_EVENTS_URL && PLATFORM_EVENTS_SECRET
-    ? createPlatformReporter(PLATFORM_EVENTS_URL, PLATFORM_EVENTS_SECRET)
-    : undefined,
-);
-
-// Configure CORS
-app.use('*', cors({ origin: ALLOWED_ORIGINS }));
-
-// Health check
-app.get('/health', async (c) => c.json({ status: 'ok', games: LOCAL_GAMES ? await loader.listGames() : [] }));
-
-// REST routes
-app.route(
-  '/sessions',
-  createSessionRoutes(loader, sessions, {
-    localGames: LOCAL_GAMES,
-    ...(PLATFORM_URL && PLATFORM_EVENTS_SECRET && PLATFORM_API_SECRET
-      ? {
-          platform: {
-            loader: new RemoteSpecLoader({ platformUrl: PLATFORM_URL, secret: PLATFORM_EVENTS_SECRET }),
-            apiSecret: PLATFORM_API_SECRET,
-          },
-        }
-      : {}),
-  }),
-);
-
-// WebSocket route
-const { injectWebSocket } = registerWsRoute(app, sessions);
-
-// Start server
-const server = serve({ fetch: app.fetch, port: PORT }, (info) => {
-  console.log(`🎮 Game server listening on http://localhost:${info.port}`);
-  console.log(`   Games directory: ${GAMES_DIR}`);
-  console.log(`   Available games: ${loader.listGames().join(', ') || '(none)'}`);
+const server = createGameServer({
+  ...platform,
+  ...files,
+  localGames: LOCAL_GAMES ? new SpecModuleLoader(GAMES_DIR) : undefined,
+  corsOrigins: CORS_ORIGINS,
 });
 
-// Attach WebSocket handler to the Node HTTP server
-injectWebSocket(server);
+server.listen(PORT, (info) => {
+  console.log(`🎮 Game server listening on http://localhost:${info.port}`);
+  if (SPECS_DIR) console.log(`   Specs directory: ${SPECS_DIR}`);
+  if (LOCAL_GAMES) console.log(`   Local games directory: ${GAMES_DIR}`);
+});
