@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
-// Platform-only REST calls: listing games, creating sessions and seating players.
-// The ChainCraft platform makes these calls, not game clients; a client receives its
+// The game hosting API: listing games, creating sessions and seating players.
+// Whatever hosts the server makes these calls, not game clients; a client receives its
 // session, player and token in the launch URL instead.
 //
-// Also the one call the other way: the events this server reports to the platform.
+// Also the events the server sends to its host's event sink.
 // ---------------------------------------------------------------------------
 
 import { z } from "zod";
@@ -43,13 +43,13 @@ export interface CreateSessionResponse {
 export const SpecHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /**
- * Body of `POST /sessions`: opens a session for one stored game version. Sent by the platform
+ * Body of `POST /sessions`: opens a session for one stored game version. Sent by the host
  * with its API secret as a bearer token. The server gets the spec from its spec source and
  * checks the hash before compiling it.
  */
 export const CreateVersionSessionRequestSchema = z.object({
   game: z.object({
-    /** The platform's id for the version; recorded, not interpreted. */
+    /** The host's id for the version; recorded, not interpreted. */
     versionId: z.string().min(1).max(200),
     specHash: SpecHashSchema,
   }),
@@ -77,9 +77,8 @@ export interface JoinSessionResponse {
 }
 
 /**
- * Body of the server's `POST` to the platform's events URL, sent with the shared secret as a
- * bearer token. Retried on failure, so the platform can get an event twice, or a session's
- * two events out of order.
+ * Sent to the host's event sink when a session starts and ends. A sink that forwards and
+ * retries (as game-host does) may deliver an event twice, or a session's two out of order.
  */
 export const SessionEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session-started"), sessionId: z.string() }),

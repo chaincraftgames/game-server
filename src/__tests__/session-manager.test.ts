@@ -6,7 +6,7 @@ import { IllegalActionError } from "@chaincraft/runtime";
 import { SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
 import { ClientMessageSchema, REDACTED_PIECE_ID } from "@chaincraft/protocol";
-import type { SessionEvent } from "@chaincraft/protocol/platform";
+import type { SessionEvent } from "@chaincraft/protocol/host";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 
 const GAMES_DIR = fileURLToPath(new URL("../../games", import.meta.url));

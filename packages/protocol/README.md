@@ -15,7 +15,7 @@ npm install @chaincraft/protocol
 ## Entry points
 
 - `@chaincraft/protocol`: everything a game client uses.
-- `@chaincraft/protocol/platform`: listing games, creating sessions and joining players. The ChainCraft platform makes these calls; clients get their session, player and token from the launch URL.
+- `@chaincraft/protocol/host`: the game hosting API. Listing games, creating sessions and joining players, which whatever hosts the server calls; clients get their session, player and token from the launch URL. Also the `SessionEvent`s the server sends to its host.
 
 ## Versioning
 

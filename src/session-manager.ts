@@ -36,7 +36,7 @@ import type {
   TurnEndServerMessage,
   TurnStartServerMessage,
 } from "@chaincraft/protocol";
-import type { EngineVersions, SessionEvent } from "@chaincraft/protocol/platform";
+import type { EngineVersions, SessionEvent } from "@chaincraft/protocol/host";
 import {
   toGameMessage,
   toIssuedPrompt,

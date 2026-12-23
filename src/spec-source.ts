@@ -14,7 +14,7 @@ import { validate } from "@chaincraft/gamedef/validator";
 import type { ModularGameSpec } from "@chaincraft/gamedef";
 import { assembleModule } from "@chaincraft/compiler";
 import type { CompiledGameModule } from "@chaincraft/runtime";
-import { SpecHashSchema } from "@chaincraft/protocol/platform";
+import { SpecHashSchema } from "@chaincraft/protocol/host";
 import { SessionError } from "#chaincraft/session-manager.js";
 
 /** Specs are small; anything bigger is refused before it is hashed or parsed. */

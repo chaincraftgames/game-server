@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { SessionEvent } from "@chaincraft/protocol/platform";
+import type { SessionEvent } from "@chaincraft/protocol/host";
 import type { CreateSessionAuth } from "#chaincraft/auth.js";
 import type { ModuleLoader } from "#chaincraft/module-loader.js";
 import { SessionManager } from "#chaincraft/session-manager.js";

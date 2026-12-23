@@ -83,7 +83,7 @@ A `SpecSource` returns a version's spec as stored (one UTF-8 YAML document), or 
 
 ### Session events
 
-With an `eventSink`, the host is told when a game starts and when it ends, as a `SessionEvent` (from `@chaincraft/protocol/platform`):
+With an `eventSink`, the host is told when a game starts and when it ends, as a `SessionEvent` (from `@chaincraft/protocol/host`):
 
 ```json
 { "type": "session-started", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34" }

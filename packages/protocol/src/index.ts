@@ -6,8 +6,8 @@
 //   - Server → client: TypeScript types only.
 //   - Client → server (WebSocket messages and `query`): Zod schemas, which the server uses to
 //     validate input and clients can use to check what they send.
-// Platform-only calls (list games, create session, join session) are in
-// `@chaincraft/protocol/platform`.
+// Host-only calls (list games, create session, join session) are in
+// `@chaincraft/protocol/host`.
 //
 // No dependency on @chaincraft/runtime or @chaincraft/gamedef. The server converts runtime
 // types to these where it sends messages (game-server/src/wire.ts), and compile-time checks

@@ -25,14 +25,14 @@ import {
   CreateSessionRequestSchema,
   CreateVersionSessionRequestSchema,
   JoinSessionRequestSchema,
-} from "@chaincraft/protocol/platform";
+} from "@chaincraft/protocol/host";
 import type { CreateSessionAuth } from "#chaincraft/auth.js";
 import type { SpecLoader } from "#chaincraft/spec-source.js";
 import type {
   CreateSessionResponse,
   JoinSessionResponse,
   ListGamesResponse,
-} from "@chaincraft/protocol/platform";
+} from "@chaincraft/protocol/host";
 
 function httpStatusFor(code: SessionErrorType): ContentfulStatusCode {
   switch (code) {
