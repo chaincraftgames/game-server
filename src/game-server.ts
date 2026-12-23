@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // createGameServer — builds the server from the adapters its host supplies.
-// Platform-agnostic: ChainCraft's own adapters live in src/platform.
+// Platform-agnostic: a host brings its own spec source, auth and event sink.
 // ---------------------------------------------------------------------------
 
 import type { AddressInfo } from "node:net";

@@ -77,24 +77,18 @@ A `SpecSource` returns a version's spec as stored (one UTF-8 YAML document), or 
 |----------------------|-------------------|-------------------------------------|
 | `PORT`               | `3001`            | HTTP/WS listen port                 |
 | `GAMES_DIR`          | `<project>/games` | Directory scanned for `.yaml` specs |
-| `PLATFORM_EVENTS_URL` | none             | Where to report that games started and ended (see below). Must be https, except http to localhost or 127.0.0.1. Unset: nothing is reported |
-| `PLATFORM_EVENTS_SECRET` | none          | Secret sent on every call to the platform: event reports and spec fetches. Required with `PLATFORM_EVENTS_URL` or `PLATFORM_URL` |
-| `PLATFORM_URL`       | none              | Platform base URL. Turns on `POST /sessions`, which fetches specs from `{PLATFORM_URL}/api/internal/specs/:specHash`. Must be https, except http to localhost or 127.0.0.1 |
-| `PLATFORM_API_SECRET` | none             | Secret the platform must send to `POST /sessions`, 16+ characters. Required with `PLATFORM_URL` |
-| `SPECS_DIR`          | none              | Self-hosting: serve `POST /sessions` from `<SPECS_DIR>/<versionId>.yaml`. Not with `PLATFORM_URL` |
+| `SPECS_DIR`          | none              | Self-hosting: serve `POST /sessions` from `<SPECS_DIR>/<versionId>.yaml`. |
 | `API_SECRET`         | none              | Secret callers must send to `POST /sessions`, 16+ characters. Required with `SPECS_DIR` |
-| `LOCAL_GAMES`        | `true`; `false` when `PLATFORM_URL` or `SPECS_DIR` is set or `NODE_ENV=production` | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`, unauthenticated. Development only |
+| `LOCAL_GAMES`        | `true`; `false` when `SPECS_DIR` is set or `NODE_ENV=production` | Serve `GET /sessions/games` and `POST /sessions/:gameId/session` from `GAMES_DIR`, unauthenticated. Development only |
 
-### Reporting results
+### Session events
 
-With `PLATFORM_EVENTS_URL` set, the server `POST`s a `SessionEvent` (from `@chaincraft/protocol/platform`) there when a game starts and when it ends, with `Authorization: Bearer <PLATFORM_EVENTS_SECRET>`:
+With an `eventSink`, the host is told when a game starts and when it ends, as a `SessionEvent` (from `@chaincraft/protocol/platform`):
 
 ```json
 { "type": "session-started", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34" }
 { "type": "session-complete", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34", "outcome": { "reason": "win-conditions", "winnerIds": ["alice"] } }
 ```
-
-Failed reports are retried for about three minutes, except when the platform refuses them (a 4xx answer). Waiting retries are lost if the server restarts.
 
 ## API
 
@@ -105,16 +99,16 @@ GET /health
 → { status: "ok", games: string[] }
 ```
 
-### Create a session for a stored game version (platform)
+### Create a session for a stored game version (needs a spec source)
 
 ```
 POST /sessions
-Authorization: Bearer <PLATFORM_API_SECRET>
+Authorization: Bearer <API_SECRET>
 Body: { game: { versionId: string, specHash: string }, mode: "play" | "playtest", seed?: number }
 → { sessionId: string, joinCode: string, engine: { gamedef, compiler, runtime } }
 ```
 
-The server fetches the spec by hash from the platform, checks that its sha256 matches, and compiles it on first use; compiled modules are cached by hash. `seed` is accepted only for playtests; every other session gets a secret random seed, which is never reported. To be able to replay a playtest, pick its seed and keep it. `engine` is the versions this session is compiled and runs with. Errors: `unauthorized`, `invalid-request`, `game-not-found` (the platform has no such spec), `internal-error` (it couldn't be fetched or doesn't compile).
+The server gets the spec from its spec source, checks that its sha256 matches, and compiles it on first use; compiled modules are cached by hash. `seed` is accepted only for playtests; every other session gets a secret random seed, which is never reported. To be able to replay a playtest, pick its seed and keep it. `engine` is the versions this session is compiled and runs with. Errors: `unauthorized`, `invalid-request`, `game-not-found` (the source has no such spec), `internal-error` (it couldn't be read or doesn't compile).
 
 ### List available games (local games only)
 
