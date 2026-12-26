@@ -8,14 +8,14 @@ import type {
   Message,
   PlayerInputSuspension,
   WalkResult,
-} from "@chaincraft/runtime";
+} from "@chaincraftgames/runtime";
 import type {
   GameMessage,
   IssuedPrompt,
   QueryResult,
   RequestedInput,
   RequestedInputType,
-} from "@chaincraft/protocol";
+} from "@chaincraftgames/protocol";
 
 /**
  * The input as shown to a player: the engine's input without its compiled rules.

@@ -11,7 +11,7 @@ import {
   WS_QUERY_PLAYER_ID,
   WS_QUERY_PLAYER_TOKEN,
   wsPath,
-} from "@chaincraft/protocol";
+} from "@chaincraftgames/protocol";
 
 const GAMES_DIR = fileURLToPath(new URL("../../../games", import.meta.url));
 

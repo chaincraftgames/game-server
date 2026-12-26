@@ -12,15 +12,15 @@ import {
   GameController,
   IllegalActionError,
   UndoNotAllowedError,
-} from "@chaincraft/runtime";
+} from "@chaincraftgames/runtime";
 import type {
   CompiledGameModule,
   Message,
   PlayerCount,
   PlayerInputSuspension,
   StateChangeEvent as RuntimeStateChangeEvent,
-} from "@chaincraft/runtime";
-import { PROTOCOL_VERSION } from "@chaincraft/protocol";
+} from "@chaincraftgames/runtime";
+import { PROTOCOL_VERSION } from "@chaincraftgames/protocol";
 import type {
   ActionForfeitedServerMessage,
   ErrorPayload,
@@ -35,8 +35,8 @@ import type {
   SyncServerMessage,
   TurnEndServerMessage,
   TurnStartServerMessage,
-} from "@chaincraft/protocol";
-import type { EngineVersions, SessionEvent } from "@chaincraft/protocol/host";
+} from "@chaincraftgames/protocol";
+import type { EngineVersions, SessionEvent } from "@chaincraftgames/protocol/host";
 import {
   toGameMessage,
   toIssuedPrompt,

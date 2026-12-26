@@ -1,5 +1,5 @@
 {
-  "name": "@chaincraft/game-server",
+  "name": "@chaincraftgames/game-server",
   "version": "0.1.0",
   "description": "ChainCraft game server \u2014 hosts game sessions over REST + WebSocket",
   "license": "Apache-2.0",
@@ -17,16 +17,16 @@
   ],
   "scripts": {
     "clean": "rimraf dist && npm run clean --workspaces --if-present",
-    "build": "npm run build -w @chaincraft/protocol && tsc",
+    "build": "npm run build -w @chaincraftgames/protocol && tsc",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
-    "@chaincraft/compiler": "file:../game-builder/packages/compiler",
-    "@chaincraft/gamedef": "file:../game-builder/packages/gamedef",
-    "@chaincraft/protocol": "*",
-    "@chaincraft/runtime": "file:../chaincraft-runtime",
+    "@chaincraftgames/compiler": "file:../game-builder/packages/compiler",
+    "@chaincraftgames/gamedef": "file:../game-builder/packages/gamedef",
+    "@chaincraftgames/protocol": "*",
+    "@chaincraftgames/runtime": "file:../chaincraft-runtime",
     "@hono/node-server": "^1.13.0",
     "@hono/node-ws": "^1.1.0",
     "hono": "^4.7.0",

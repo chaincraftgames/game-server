@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Custom Jest resolver for @chaincraft/game-server
+// Custom Jest resolver for @chaincraftgames/game-server
 //
 // #chaincraft/* means different things depending on who imports it: the
 // runtime's dist uses it for runtime internals, game-server source uses it for

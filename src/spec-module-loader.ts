@@ -10,9 +10,9 @@
 import { readFileSync, readdirSync } from "fs";
 import { join, basename, extname } from "path";
 import { load } from "js-yaml";
-import { validate } from "@chaincraft/gamedef/validator";
-import type { ModularGameSpec } from "@chaincraft/gamedef";
-import { assembleModule } from "@chaincraft/compiler";
+import { validate } from "@chaincraftgames/gamedef/validator";
+import type { ModularGameSpec } from "@chaincraftgames/gamedef";
+import { assembleModule } from "@chaincraftgames/compiler";
 import type { ModuleLoader } from "./module-loader.js";
 
 export class SpecModuleLoader implements ModuleLoader {

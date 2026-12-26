@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Client REST calls. Request bodies are Zod schemas because the server validates them;
-// responses are types only. Host-only calls are in `@chaincraft/protocol/host`.
+// responses are types only. Host-only calls are in `@chaincraftgames/protocol/host`.
 // ---------------------------------------------------------------------------
 
 import { z } from "zod";
