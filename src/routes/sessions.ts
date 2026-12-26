@@ -12,27 +12,27 @@ import {
   toErrorPayload,
 } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
-import { QueryRequestSchema } from "@chaincraft/protocol";
+import { QueryRequestSchema } from "@chaincraftgames/protocol";
 import type {
   QueryResponse,
   ServerErrorResponse,
   SessionErrorType,
-} from "@chaincraft/protocol";
-import { GAMEDEF_VERSION } from "@chaincraft/gamedef";
-import { COMPILER_VERSION } from "@chaincraft/compiler";
-import { RUNTIME_VERSION } from "@chaincraft/runtime";
+} from "@chaincraftgames/protocol";
+import { GAMEDEF_VERSION } from "@chaincraftgames/gamedef";
+import { COMPILER_VERSION } from "@chaincraftgames/compiler";
+import { RUNTIME_VERSION } from "@chaincraftgames/runtime";
 import {
   CreateSessionRequestSchema,
   CreateVersionSessionRequestSchema,
   JoinSessionRequestSchema,
-} from "@chaincraft/protocol/host";
+} from "@chaincraftgames/protocol/host";
 import type { CreateSessionAuth } from "#chaincraft/auth.js";
 import type { SpecLoader } from "#chaincraft/spec-source.js";
 import type {
   CreateSessionResponse,
   JoinSessionResponse,
   ListGamesResponse,
-} from "@chaincraft/protocol/host";
+} from "@chaincraftgames/protocol/host";
 
 function httpStatusFor(code: SessionErrorType): ContentfulStatusCode {
   switch (code) {

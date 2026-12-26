@@ -1,4 +1,4 @@
-import type { CompiledGameModule } from '@chaincraft/runtime';
+import type { CompiledGameModule } from '@chaincraftgames/runtime';
 
 /**
  * ModuleLoader — abstraction for loading a CompiledGameModule by game ID.

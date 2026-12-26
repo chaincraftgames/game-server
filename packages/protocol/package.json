@@ -1,5 +1,5 @@
 {
-  "name": "@chaincraft/protocol",
+  "name": "@chaincraftgames/protocol",
   "version": "0.1.0",
   "description": "ChainCraft game-server wire protocol: message, state and REST types for clients",
   "license": "Apache-2.0",

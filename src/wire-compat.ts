@@ -11,14 +11,14 @@ import type {
   ProjectedState as RuntimeProjectedState,
   StateChangeEvent as RuntimeStateChangeEvent,
   TurnInfo as RuntimeTurnInfo,
-} from "@chaincraft/runtime";
+} from "@chaincraftgames/runtime";
 import type {
   GameOutcome,
   InputOption,
   ProjectedState,
   StateChangeEvent,
   TurnInfo,
-} from "@chaincraft/protocol";
+} from "@chaincraftgames/protocol";
 
 type Assert<T extends true> = T;
 type Sends<Runtime, Wire> = [Runtime] extends [Wire] ? true : false;

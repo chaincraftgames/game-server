@@ -1,7 +1,7 @@
 import { fileURLToPath } from "url";
 import type { WSContext } from "hono/ws";
-import type { EngineInput, PlayerInputSuspension } from "@chaincraft/runtime";
-import { PROTOCOL_VERSION } from "@chaincraft/protocol";
+import type { EngineInput, PlayerInputSuspension } from "@chaincraftgames/runtime";
+import { PROTOCOL_VERSION } from "@chaincraftgames/protocol";
 import { SessionManager } from "#chaincraft/session-manager.js";
 import { SpecModuleLoader } from "#chaincraft/spec-module-loader.js";
 import {

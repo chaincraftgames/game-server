@@ -10,11 +10,11 @@
 
 import { createHash } from "node:crypto";
 import { load } from "js-yaml";
-import { validate } from "@chaincraft/gamedef/validator";
-import type { ModularGameSpec } from "@chaincraft/gamedef";
-import { assembleModule } from "@chaincraft/compiler";
-import type { CompiledGameModule } from "@chaincraft/runtime";
-import { SpecHashSchema } from "@chaincraft/protocol/host";
+import { validate } from "@chaincraftgames/gamedef/validator";
+import type { ModularGameSpec } from "@chaincraftgames/gamedef";
+import { assembleModule } from "@chaincraftgames/compiler";
+import type { CompiledGameModule } from "@chaincraftgames/runtime";
+import { SpecHashSchema } from "@chaincraftgames/protocol/host";
 import { SessionError } from "#chaincraft/session-manager.js";
 
 /** Specs are small; anything bigger is refused before it is hashed or parsed. */

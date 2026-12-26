@@ -1,4 +1,4 @@
-# @chaincraft/game-server
+# @chaincraftgames/game-server
 
 Hosts ChainCraft game sessions over REST and WebSocket. Built with [Hono](https://hono.dev/) on Node.js.
 
@@ -36,7 +36,7 @@ games/
 
 The server scans this directory at startup and lists every `.yaml` file as an available game. In dev mode the spec is loaded fresh on each session creation, so you can edit a spec without restarting.
 
-The YAML format follows the `@chaincraft/gamedef` modular spec schema. See the `gamedef` package for the full spec reference.
+The YAML format follows the `@chaincraftgames/gamedef` modular spec schema. See the `gamedef` package for the full spec reference.
 
 ## Running
 
@@ -60,7 +60,7 @@ npm start
 `createGameServer` takes the adapters a host supplies; the env-based `npm start` is one such host.
 
 ```ts
-import { bearerAuth, createGameServer, FileSpecSource } from "@chaincraft/game-server";
+import { bearerAuth, createGameServer, FileSpecSource } from "@chaincraftgames/game-server";
 
 createGameServer({
   specSource: new FileSpecSource("./specs"), // or your own SpecSource
@@ -83,7 +83,7 @@ A `SpecSource` returns a version's spec as stored (one UTF-8 YAML document), or 
 
 ### Session events
 
-With an `eventSink`, the host is told when a game starts and when it ends, as a `SessionEvent` (from `@chaincraft/protocol/host`):
+With an `eventSink`, the host is told when a game starts and when it ends, as a `SessionEvent` (from `@chaincraftgames/protocol/host`):
 
 ```json
 { "type": "session-started", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34" }
