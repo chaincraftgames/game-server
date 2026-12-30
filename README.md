@@ -65,7 +65,7 @@ import { bearerAuth, createGameServer, FileSpecSource } from "@chaincraftgames/g
 createGameServer({
   specSource: new FileSpecSource("./specs"), // or your own SpecSource
   auth: bearerAuth(process.env.API_SECRET!), // or any (request) => boolean
-  eventSink: (event) => console.log(event),  // optional: session-started / session-complete
+  eventSink: (event) => console.log(event),  // optional: session-started / session-complete / session-aborted
 }).listen(3001);
 ```
 
@@ -83,11 +83,12 @@ A `SpecSource` returns a version's spec as stored (one UTF-8 YAML document), or 
 
 ### Session events
 
-With an `eventSink`, the host is told when a game starts and when it ends, as a `SessionEvent` (from `@chaincraftgames/protocol/host`):
+With an `eventSink`, the host is told when a game starts, ends, or is stopped by a server error (no result), as a `SessionEvent` (from `@chaincraftgames/protocol/host`):
 
 ```json
 { "type": "session-started", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34" }
 { "type": "session-complete", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34", "outcome": { "reason": "win-conditions", "winnerIds": ["alice"] } }
+{ "type": "session-aborted", "sessionId": "6f1c2b9e-3d4a-4c7e-9b1f-2a8d5e0c7b34", "reason": "internal-error" }
 ```
 
 ## API

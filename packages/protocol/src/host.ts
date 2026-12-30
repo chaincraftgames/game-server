@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { z } from "zod";
+import { AbortReasonSchema } from "./messages.js";
 
 /** Response to `GET /sessions/games`. */
 export interface ListGamesResponse {
@@ -90,6 +91,11 @@ export const SessionEventSchema = z.discriminatedUnion("type", [
       winnerIds: z.array(z.string()).optional(),
       reason: z.string(),
     }),
+  }),
+  z.object({
+    type: z.literal("session-aborted"),
+    sessionId: z.string(),
+    reason: AbortReasonSchema,
   }),
 ]);
 export type SessionEvent = z.infer<typeof SessionEventSchema>;
