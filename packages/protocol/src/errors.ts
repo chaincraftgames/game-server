@@ -12,6 +12,7 @@ export type SessionErrorType =
   | "stale-prompt"
   | "illegal-action"
   | "cannot-undo"
+  | "session-aborted"
   | "unauthorized"
   | "invalid-message"
   | "invalid-request"

@@ -22,8 +22,10 @@ import type {
 } from "@chaincraftgames/runtime";
 import { PROTOCOL_VERSION } from "@chaincraftgames/protocol";
 import type {
+  AbortInfo,
   ActionForfeitedServerMessage,
   ErrorPayload,
+  GameAbortedServerMessage,
   GameCompleteServerMessage,
   GameMessageServerMessage,
   IssuedPrompt,
@@ -121,6 +123,10 @@ export function toErrorPayload(
 export interface HostedSession {
   /** True while controller.init() runs; sync delivers the initial prompt and state. */
   starting?: boolean;
+  /** True once the result has been announced; it stands even if an error follows. */
+  completed?: boolean;
+  /** Set when an unexpected error stopped the game. Its controller state can't be trusted. */
+  aborted?: AbortInfo;
   /** Tail of the session's serial work queue. Never rejects. */
   work: Promise<void>;
   /** The id of the session.  Used to make session-specific requests. */
@@ -163,7 +169,7 @@ export interface HostedSession {
 export class SessionManager {
   private sessions = new Map<string, HostedSession>();
 
-  /** `onSessionEvent` is told when a game starts and when it ends. */
+  /** `onSessionEvent` is told when a game starts, ends, or is stopped by an error. */
   constructor(private readonly onSessionEvent?: (event: SessionEvent) => void) {}
 
   /** Create a new session for the given game and players. */
@@ -181,6 +187,7 @@ export class SessionManager {
         onMessage: (message) =>
           this.pushGameMessageToRecipients(sessionId, message),
         onComplete: (outcome) => {
+          session.completed = true;
           this.broadcast(sessionId, {
             type: "complete",
             data: outcome,
@@ -314,15 +321,15 @@ export class SessionManager {
     playerId: string,
     ws: WSContext,
   ): void {
-    // Before init(), the controller has no state — send empty sync.
-    const initialized = session.controller.isInitialized;
-    const projectedState = initialized
+    // No state before init(), and none worth sending after an abort: projecting it could throw.
+    const hasState = session.controller.isInitialized && !session.aborted;
+    const projectedState = hasState
       ? session.controller.projectStateForPlayer(playerId)
       : undefined;
-    const prompt = initialized
+    const prompt = hasState
       ? this.currentIssuedPrompt(session, playerId)
       : undefined;
-    const turn = initialized ? session.controller.currentTurn : undefined;
+    const turn = hasState ? session.controller.currentTurn : undefined;
     const playerInfo = session.players.get(playerId);
     const queuedMessages = playerInfo?.messageQueue ?? [];
 
@@ -334,7 +341,8 @@ export class SessionManager {
           gameState: projectedState,
           prompt,
           turn,
-          outcome: session.controller.outcome,
+          outcome: hasState ? session.controller.outcome : undefined,
+          aborted: session.aborted,
           messages: queuedMessages.map((m) =>
             toGameMessage(m, session.players.size),
           ),
@@ -360,7 +368,9 @@ export class SessionManager {
     if (!session) return Promise.reject(new SessionError("session-not-found"));
     return this.runExclusive(session, async () => {
       this.assertPromptPending(session, playerId, promptId);
-      await session.controller.processResponses(playerId, responses);
+      await this.abortOnError(session, () =>
+        session.controller.processResponses(playerId, responses),
+      );
     });
   }
 
@@ -376,7 +386,7 @@ export class SessionManager {
           `Prompt ${promptId} has nothing to undo for player "${playerId}"`,
         );
       }
-      await session.controller.undo(playerId);
+      await this.abortOnError(session, () => session.controller.undo(playerId));
     });
   }
 
@@ -395,12 +405,54 @@ export class SessionManager {
     });
   }
 
-  /** Throws unless `promptId` is the player's current, still-pending prompt. */
+  /** Run `fn`; anything it throws but an illegal action stops the game. Always rethrows. */
+  private async abortOnError(
+    session: HostedSession,
+    fn: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await fn();
+    } catch (e) {
+      if (e instanceof IllegalActionError) {
+        // Could be a spec bug, and the player only sees "illegal action".
+        if (e.cause !== undefined)
+          console.error(`Session ${session.id} (${session.gameId}) could not check an answer`, e);
+      } else if (!session.completed) {
+        this.abort(session, e);
+      }
+      throw e;
+    }
+  }
+
+  private abort(session: HostedSession, error: unknown): void {
+    console.error(`Session ${session.id} (${session.gameId}) aborted`, error);
+    session.aborted = { reason: "internal-error" };
+    this.broadcast(session.id, {
+      type: "aborted",
+      data: session.aborted,
+    } satisfies GameAbortedServerMessage);
+    this.onSessionEvent?.({
+      type: "session-aborted",
+      sessionId: session.id,
+      reason: session.aborted.reason,
+    });
+  }
+
+  private assertNotAborted(session: HostedSession): void {
+    if (session.aborted)
+      throw new SessionError(
+        "session-aborted",
+        "The game was stopped by a server error",
+      );
+  }
+
+  /** Throws unless the game is live and `promptId` is the player's current, still-pending prompt. */
   private assertPromptPending(
     session: HostedSession,
     playerId: string,
     promptId: number,
   ): void {
+    this.assertNotAborted(session);
     const playerInfo = session.players.get(playerId);
     if (!playerInfo) throw new SessionError("player-not-joined");
     if (promptId > playerInfo.promptSeq) {
@@ -487,6 +539,7 @@ export class SessionManager {
             `Cannot update player status to "joined"`,
           );
         case "ready":
+          this.assertNotAborted(session);
           await this.handlePlayerReady(session, playerInfo);
           break;
         case "playing":
@@ -521,18 +574,20 @@ export class SessionManager {
     }
     if (allReady) {
       if (session.controller.isInitialized) return;
-      // Suppress prompt and state-change pushes during init; syncAllPlayers() delivers both.
-      session.starting = true;
-      try {
-        await session.controller.init(
-          session.id,
-          Array.from(session.players.keys()),
-          { seed: session.seed },
-        );
-      } finally {
-        session.starting = false;
-      }
-      this.syncAllPlayers(session);
+      await this.abortOnError(session, async () => {
+        // Suppress prompt and state-change pushes during init; syncAllPlayers() delivers both.
+        session.starting = true;
+        try {
+          await session.controller.init(
+            session.id,
+            Array.from(session.players.keys()),
+            { seed: session.seed },
+          );
+        } finally {
+          session.starting = false;
+        }
+        this.syncAllPlayers(session);
+      });
       this.onSessionEvent?.({ type: "session-started", sessionId: session.id });
     }
   }

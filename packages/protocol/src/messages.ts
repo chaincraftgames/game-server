@@ -31,6 +31,15 @@ export interface GameOutcome {
   reason: string;
 }
 
+/** A fixed set, so internal error details can't reach players or the host. */
+export const AbortReasonSchema = z.enum(["internal-error"]);
+export type AbortReason = z.infer<typeof AbortReasonSchema>;
+
+/** A game the server stopped. It has no result. */
+export interface AbortInfo {
+  reason: AbortReason;
+}
+
 /**
  * A game message delivered to this player. Other recipients are not disclosed:
  * `broadcast` only says whether every player in the session received it.
@@ -117,7 +126,7 @@ export interface SyncServerMessage {
   data: {
     /** Compare with `PROTOCOL_VERSION`; a mismatch means the client may misread messages. */
     protocolVersion: number;
-    /** Absent before the game starts. */
+    /** Absent before the game starts and once it is aborted. */
     gameState?: ProjectedState;
     /** This player's pending prompt. */
     prompt?: IssuedPrompt;
@@ -125,6 +134,8 @@ export interface SyncServerMessage {
     turn?: TurnInfo;
     /** The result, once the game has ended. The same as in `complete`, which isn't sent again. */
     outcome?: GameOutcome;
+    /** Set once the server has stopped the game. The same as in `aborted`, which isn't sent again. */
+    aborted?: AbortInfo;
     /** Messages this player missed while disconnected. */
     messages: GameMessage[];
     stateChangeSeq: number;
@@ -176,6 +187,12 @@ export interface GameCompleteServerMessage {
   data: GameOutcome;
 }
 
+/** The server stopped the game. It accepts no more input. */
+export interface GameAbortedServerMessage {
+  type: "aborted";
+  data: AbortInfo;
+}
+
 /** The server rejected a client message. */
 export interface GameErrorServerMessage {
   type: "error";
@@ -192,5 +209,6 @@ export type ServerMessage =
   | TurnEndServerMessage
   | ActionForfeitedServerMessage
   | GameCompleteServerMessage
+  | GameAbortedServerMessage
   | PlayerStatusUpdateMessage
   | GameErrorServerMessage;

@@ -8,6 +8,7 @@ import {
   PlayerStatusUpdateMessage,
   QueryRequestSchema,
 } from "../index.js";
+import { SessionEventSchema } from "../host.js";
 
 const statusUpdate = { type: "player-status-update", data: { id: "p1", status: "ready" } };
 const promptResponse = { type: "prompt-response", data: { promptId: 1, responses: ["piece-1"] } };
@@ -111,6 +112,20 @@ describe("ClientResyncMessage", () => {
 
   it("rejects a non-object data", () => {
     expect(ClientMessageSchema.safeParse({ type: "resync", data: 1 }).success).toBe(false);
+  });
+});
+
+describe("SessionEventSchema session-aborted", () => {
+  const aborted = { type: "session-aborted", sessionId: "s1", reason: "internal-error" };
+
+  it("parses a valid event", () => {
+    expect(SessionEventSchema.parse(aborted)).toEqual(aborted);
+  });
+
+  it("rejects a free-text or missing reason", () => {
+    for (const reason of ["TypeError: x is undefined", undefined]) {
+      expect(SessionEventSchema.safeParse({ ...aborted, reason }).success).toBe(false);
+    }
   });
 });
 

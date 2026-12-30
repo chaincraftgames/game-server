@@ -210,6 +210,175 @@ describe("SessionManager session events", () => {
   });
 });
 
+describe("SessionManager aborting on an unexpected error", () => {
+  let logged: ReturnType<typeof jest.spyOn>;
+  beforeEach(() => {
+    logged = jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    logged.mockRestore();
+  });
+
+  /** The game's module, whose effects apply and then throw while `fault.on`. */
+  async function faultyModule(gameId: string, fault: { on: boolean }) {
+    const module = await loader.load(gameId);
+    const effects = Object.fromEntries(
+      Object.entries(module.effects).map(([kind, effect]) => [
+        kind,
+        effect.kind !== "effect-executor"
+          ? effect
+          : {
+              ...effect,
+              execute: async (...args: Parameters<typeof effect.execute>) => {
+                await effect.execute(...args);
+                if (fault.on) throw new Error("secret detail");
+              },
+            },
+      ]),
+    );
+    return { ...module, effects };
+  }
+
+  async function setup(gameId = "high-card", fault = { on: false }) {
+    const events: SessionEvent[] = [];
+    const manager = new SessionManager((e) => events.push(e));
+    const module = await faultyModule(gameId, fault);
+    const load = jest.spyOn(loader, "load").mockResolvedValueOnce(module);
+    const joined = await joinedSession(manager, gameId);
+    load.mockRestore();
+    return { ...joined, manager, events, fault };
+  }
+
+  async function start(manager: SessionManager, session: HostedSession) {
+    await manager.updatePlayerStatus(session.id, "alice", "ready");
+    await manager.updatePlayerStatus(session.id, "bob", "ready");
+  }
+
+  const abortedFrames = (socket: FakeSocket) => socket.frames.filter((f) => f.type === "aborted");
+
+  async function expectAborted({ manager, session, sockets, events }: Awaited<ReturnType<typeof setup>>) {
+    for (const playerId of ["alice", "bob"]) {
+      expect(abortedFrames(sockets[playerId])).toEqual([{ type: "aborted", data: { reason: "internal-error" } }]);
+    }
+
+    await expectSessionError(manager.submitPromptResponses(session.id, "alice", 1, ["x"]), "session-aborted");
+    await expectSessionError(manager.undo(session.id, "alice", 1), "session-aborted");
+    await expectSessionError(manager.queryResponses(session, "alice", 1, [["x"]]), "session-aborted");
+    await expectSessionError(manager.updatePlayerStatus(session.id, "alice", "ready"), "session-aborted");
+
+    const reconnect = fakeSocket();
+    await manager.connect(session, "bob", reconnect.ws);
+    expect(reconnect.frames).toHaveLength(1);
+    expect(reconnect.frames[0]).toMatchObject({ type: "sync", data: { aborted: { reason: "internal-error" } } });
+    for (const field of ["gameState", "prompt", "turn", "outcome"]) {
+      expect(reconnect.frames[0].data).not.toHaveProperty(field);
+    }
+
+    expect(events.filter((e) => e.type === "session-aborted")).toEqual([
+      { type: "session-aborted", sessionId: session.id, reason: "internal-error" },
+    ]);
+    expect(events.some((e) => e.type === "session-complete")).toBe(false);
+    expect(logged).toHaveBeenCalledTimes(1);
+  }
+
+  it("stops the game when an effect throws mid-action, and refuses input already queued", async () => {
+    const game = await setup();
+    const { manager, session, fault } = game;
+    await start(manager, session);
+    const awaited = awaitedPlayer(session);
+    const answer = session.controller.currentPrompt!.options![0];
+    fault.on = true;
+
+    const failing = manager.submitPromptResponses(session.id, awaited, 1, [answer]);
+    const queued = manager.submitPromptResponses(session.id, awaited, 1, [answer]);
+    const [failed, refused] = await Promise.allSettled([failing, queued]);
+
+    expect(failed.status).toBe("rejected");
+    expect(toErrorPayload((failed as PromiseRejectedResult).reason, "internal-error")).toEqual({
+      code: "internal-error",
+      message: "Internal server error",
+    });
+    expect(refused).toMatchObject({ status: "rejected", reason: { errorType: "session-aborted" } });
+    await expectAborted(game);
+  });
+
+  it("stops the game when init throws, without reporting a start", async () => {
+    const game = await setup("high-card", { on: true });
+    await expect(start(game.manager, game.session)).rejects.toThrow();
+    await expectAborted(game);
+    expect(game.events.some((e) => e.type === "session-started")).toBe(false);
+  });
+
+  it("stops the game when undo throws", async () => {
+    const game = await setup("liars-dice");
+    const { manager, session } = game;
+    await start(manager, session);
+    const awaited = awaitedPlayer(session);
+    await manager.submitPromptResponses(session.id, awaited, 1, [3]);
+    jest.spyOn(session.controller, "undo").mockRejectedValueOnce(new Error("boom"));
+
+    await expect(manager.undo(session.id, awaited, 2)).rejects.toThrow("boom");
+    await expectAborted(game);
+  });
+
+  it("carries on after an illegal action", async () => {
+    const { manager, session, sockets, events } = await setup();
+    await start(manager, session);
+    const awaited = awaitedPlayer(session);
+
+    await expect(manager.submitPromptResponses(session.id, awaited, 1, ["not-a-card"])).rejects.toBeInstanceOf(
+      IllegalActionError,
+    );
+
+    expect(session.aborted).toBeUndefined();
+    expect(abortedFrames(sockets.alice)).toEqual([]);
+    expect(events.map((e) => e.type)).toEqual(["session-started"]);
+    await playToEnd(manager, session);
+    expect(events.map((e) => e.type)).toEqual(["session-started", "session-complete"]);
+  });
+
+  it("carries on after an answer that makes validation itself throw", async () => {
+    const { manager, session, sockets, events } = await setup("liars-dice");
+    await start(manager, session);
+    const first = awaitedPlayer(session);
+    const second = first === "alice" ? "bob" : "alice";
+    await manager.submitPromptResponses(session.id, first, 1, [3, 4]);
+    const before = session.controller.getState();
+
+    // String() throws on an object whose toString isn't callable.
+    const malformed = { kind: "act", actionId: { toString: null } };
+    await expect(manager.submitPromptResponses(session.id, second, 1, [malformed])).rejects.toBeInstanceOf(
+      IllegalActionError,
+    );
+    expect(logged).toHaveBeenCalledTimes(1);
+
+    expect(session.controller.getState()).toEqual(before);
+    expect(abortedFrames(sockets.alice)).toEqual([]);
+    expect(events.map((e) => e.type)).toEqual(["session-started"]);
+    await expect(
+      manager.submitPromptResponses(session.id, second, 1, [{ kind: "act", actionId: "makeBid" }, 4, 4]),
+    ).resolves.toBeUndefined();
+  });
+
+  it("keeps the result when an error follows completion", async () => {
+    const types: string[] = [];
+    const manager = new SessionManager((e) => {
+      types.push(e.type);
+      if (e.type === "session-complete") throw new Error("sink failed");
+    });
+    const { session, sockets } = await startedSession(manager);
+
+    await expect(playToEnd(manager, session)).rejects.toThrow("sink failed");
+
+    expect(types).toEqual(["session-started", "session-complete"]);
+    expect(abortedFrames(sockets.alice)).toEqual([]);
+    await manager.resync(session.id, "alice", sockets.alice.ws);
+    const sync = sockets.alice.frames.at(-1)!;
+    expect(sync.data.outcome).toBeDefined();
+    expect(sync.data).not.toHaveProperty("aborted");
+  });
+});
+
 describe("SessionManager.disconnect", () => {
   it("stops sending to a closed socket", async () => {
     const manager = new SessionManager();
