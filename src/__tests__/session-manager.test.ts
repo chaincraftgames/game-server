@@ -3,7 +3,7 @@ import { fileURLToPath } from "url";
 import { jest } from "@jest/globals";
 import type { WSContext } from "hono/ws";
 import { IllegalActionError } from "@chaincraftgames/runtime";
-import { SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
+import { ENDED_SESSION_GRACE_MS, SessionManager, SessionError, toErrorPayload } from "#chaincraft/session-manager.js";
 import type { HostedSession } from "#chaincraft/session-manager.js";
 import { ClientMessageSchema, REDACTED_PIECE_ID } from "@chaincraftgames/protocol";
 import type { SessionEvent } from "@chaincraftgames/protocol/host";
@@ -376,6 +376,57 @@ describe("SessionManager aborting on an unexpected error", () => {
     const sync = sockets.alice.frames.at(-1)!;
     expect(sync.data.outcome).toBeDefined();
     expect(sync.data).not.toHaveProperty("aborted");
+  });
+});
+
+describe("SessionManager evicting ended sessions", () => {
+  let time: number;
+  let manager: SessionManager;
+  beforeEach(() => {
+    time = 1_000_000;
+    manager = new SessionManager(undefined, () => time);
+  });
+
+  const createAnother = async () => manager.createSession("high-card", await loader.load("high-card"));
+
+  async function expectEvictedAfterGrace(session: HostedSession, token: string) {
+    time += ENDED_SESSION_GRACE_MS - 1;
+    await createAnother();
+    expect(manager.authenticate(session.id, "alice", token)).toBe(session);
+
+    time += 1;
+    expect(manager.getSession(session.id)).toBe(session);
+    await createAnother();
+    expect(() => manager.authenticate(session.id, "alice", token)).toThrow(
+      expect.objectContaining({ errorType: "session-not-found" }),
+    );
+  }
+
+  it("keeps a completed session for the grace period, timed from completion", async () => {
+    const { session, tokens } = await startedSession(manager);
+    time += 2 * ENDED_SESSION_GRACE_MS;
+    await playToEnd(manager, session);
+    expect(session.controller.outcome).toBeDefined();
+
+    await expectEvictedAfterGrace(session, tokens.alice);
+  });
+
+  it("evicts an aborted session too", async () => {
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { session, tokens } = await startedSession(manager);
+    jest.spyOn(session.controller, "processResponses").mockRejectedValueOnce(new Error("boom"));
+    const awaited = awaitedPlayer(session);
+    await expect(manager.submitPromptResponses(session.id, awaited, 1, ["x"])).rejects.toThrow("boom");
+    logged.mockRestore();
+
+    await expectEvictedAfterGrace(session, tokens.alice);
+  });
+
+  it("keeps a session that hasn't ended", async () => {
+    const { session } = await startedSession(manager);
+    time += 10 * ENDED_SESSION_GRACE_MS;
+    await createAnother();
+    expect(manager.getSession(session.id)).toBe(session);
   });
 });
 

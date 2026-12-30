@@ -63,6 +63,9 @@ interface PlayerInfo {
   promptSeq: number;
 }
 
+/** How long an ended session stays, so a late reconnect still gets its final sync. */
+export const ENDED_SESSION_GRACE_MS = 60 * 60 * 1000;
+
 /** A secret, unpredictable 32-bit seed. */
 export function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -123,8 +126,8 @@ export function toErrorPayload(
 export interface HostedSession {
   /** True while controller.init() runs; sync delivers the initial prompt and state. */
   starting?: boolean;
-  /** True once the result has been announced; it stands even if an error follows. */
-  completed?: boolean;
+  /** When the result was announced or the game aborted; an announced result stands even if an error follows. */
+  endedAt?: number;
   /** Set when an unexpected error stopped the game. Its controller state can't be trusted. */
   aborted?: AbortInfo;
   /** Tail of the session's serial work queue. Never rejects. */
@@ -170,7 +173,10 @@ export class SessionManager {
   private sessions = new Map<string, HostedSession>();
 
   /** `onSessionEvent` is told when a game starts, ends, or is stopped by an error. */
-  constructor(private readonly onSessionEvent?: (event: SessionEvent) => void) {}
+  constructor(
+    private readonly onSessionEvent?: (event: SessionEvent) => void,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   /** Create a new session for the given game and players. */
   async createSession(
@@ -178,6 +184,7 @@ export class SessionManager {
     module: CompiledGameModule,
     options: { seed?: number; engine?: EngineVersions } = {},
   ): Promise<HostedSession> {
+    this.evictEndedSessions();
     const sessionId = this.createSessionId();
     const playerCount = module.metadata.playerCount;
     const controller = new GameController(module, {
@@ -187,7 +194,7 @@ export class SessionManager {
         onMessage: (message) =>
           this.pushGameMessageToRecipients(sessionId, message),
         onComplete: (outcome) => {
-          session.completed = true;
+          session.endedAt = this.now();
           this.broadcast(sessionId, {
             type: "complete",
             data: outcome,
@@ -242,6 +249,13 @@ export class SessionManager {
   /** Remove the session associated with the given session ID. */
   removeSession(sessionId: string): void {
     this.sessions.delete(sessionId);
+  }
+
+  private evictEndedSessions(): void {
+    const cutoff = this.now() - ENDED_SESSION_GRACE_MS;
+    for (const { id, endedAt } of this.sessions.values()) {
+      if (endedAt !== undefined && endedAt <= cutoff) this.removeSession(id);
+    }
   }
 
   /**
@@ -417,7 +431,7 @@ export class SessionManager {
         // Could be a spec bug, and the player only sees "illegal action".
         if (e.cause !== undefined)
           console.error(`Session ${session.id} (${session.gameId}) could not check an answer`, e);
-      } else if (!session.completed) {
+      } else if (session.endedAt === undefined) {
         this.abort(session, e);
       }
       throw e;
@@ -427,6 +441,7 @@ export class SessionManager {
   private abort(session: HostedSession, error: unknown): void {
     console.error(`Session ${session.id} (${session.gameId}) aborted`, error);
     session.aborted = { reason: "internal-error" };
+    session.endedAt = this.now();
     this.broadcast(session.id, {
       type: "aborted",
       data: session.aborted,
