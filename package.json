@@ -24,14 +24,13 @@
   },
   "dependencies": {
     "@chaincraftgames/compiler": "file:../chaincraft-runtime/packages/compiler",
-    "@chaincraftgames/gamedef": "^0.1.0",
+    "@chaincraftgames/gamedef": "^0.1.1",
     "@chaincraftgames/protocol": "*",
     "@chaincraftgames/runtime": "file:../chaincraft-runtime",
     "@hono/node-server": "^1.13.0",
     "@hono/node-ws": "^1.1.0",
     "hono": "^4.7.0",
-    "js-yaml": "^4.2.0",
-    "zod": "4.4.3"
+    "js-yaml": "^4.2.0"
   },
   "imports": {
     "#chaincraft/*.js": "./dist/*.js"
