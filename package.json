@@ -23,7 +23,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
-    "@chaincraftgames/compiler": "file:../game-builder/packages/compiler",
+    "@chaincraftgames/compiler": "file:../chaincraft-runtime/packages/compiler",
     "@chaincraftgames/gamedef": "file:../game-builder/packages/gamedef",
     "@chaincraftgames/protocol": "*",
     "@chaincraftgames/runtime": "file:../chaincraft-runtime",
