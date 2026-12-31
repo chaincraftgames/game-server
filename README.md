@@ -5,7 +5,7 @@ Hosts ChainCraft game sessions over REST and WebSocket. Built with [Hono](https:
 ## Prerequisites
 
 - Node.js 20+
-- Sibling repos must be installed and built first: `chaincraft-runtime` (provides `packages/compiler`), and `game-builder` (provides `packages/gamedef`; its `build:packages` also builds the compiler)
+- The sibling repo `chaincraft-runtime` must be installed and built first, including its compiler: `npm install && npm run build && npm run build -w @chaincraftgames/compiler`
 
 ## Setup
 
@@ -13,7 +13,9 @@ Hosts ChainCraft game sessions over REST and WebSocket. Built with [Hono](https:
 npm install
 ```
 
-This links the local workspace packages via the `file:` references in `package.json`.
+This links the runtime and compiler via the `file:` references in `package.json`, and installs `@chaincraftgames/gamedef` from npm.
+
+To try unpublished gamedef changes, build them in a [gamedef](https://github.com/chaincraftgames/gamedef) checkout and run `npm link`, then run `npm link @chaincraftgames/gamedef` here and in `chaincraft-runtime` (the compiler uses its own copy). `npm install` restores the published version.
 
 ## Build
 
@@ -25,13 +27,12 @@ Output goes to `dist/`. For iterative development, use the dev server instead (s
 
 ## Adding Games
 
-In development, games are YAML spec files in the `games/` directory. The filename (without extension) becomes the game ID used in the local-games API calls.
+In development, games are YAML spec files in one directory. The filename (without extension) becomes the game ID used in the local-games API calls.
 
-```
-games/
-  high-card.yaml
-  liars-dice.yaml
-  my-new-game.yaml   ← add yours here
+By default that directory is `games/`, a link to the example specs in the installed `@chaincraftgames/gamedef` package. To run your own games, put them in another folder and set `GAMES_DIR` to its path:
+
+```bash
+GAMES_DIR=/path/to/my-games npm run dev
 ```
 
 The server scans this directory at startup and lists every `.yaml` file as an available game. In dev mode the spec is loaded fresh on each session creation, so you can edit a spec without restarting.
