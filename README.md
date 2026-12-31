@@ -27,13 +27,12 @@ Output goes to `dist/`. For iterative development, use the dev server instead (s
 
 ## Adding Games
 
-In development, games are YAML spec files in the `games/` directory. The filename (without extension) becomes the game ID used in the local-games API calls.
+In development, games are YAML spec files in one directory. The filename (without extension) becomes the game ID used in the local-games API calls.
 
-```
-games/
-  high-card.yaml
-  liars-dice.yaml
-  my-new-game.yaml   ← add yours here
+By default that directory is `games/`, a link to the example specs in the installed `@chaincraftgames/gamedef` package. To run your own games, put them in another folder and set `GAMES_DIR` to its path:
+
+```bash
+GAMES_DIR=/path/to/my-games npm run dev
 ```
 
 The server scans this directory at startup and lists every `.yaml` file as an available game. In dev mode the spec is loaded fresh on each session creation, so you can edit a spec without restarting.
