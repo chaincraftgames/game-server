@@ -3,7 +3,7 @@
 //
 // #chaincraft/* means different things depending on who imports it: the
 // runtime's dist uses it for runtime internals, game-server source uses it for
-// its own modules. #compiler/* and #gamedef/* come from those packages' dist.
+// its own modules. #compiler/* comes from the compiler's dist.
 // ---------------------------------------------------------------------------
 
 const path = require('path');
@@ -11,7 +11,6 @@ const path = require('path');
 const ROOT = __dirname;
 const RUNTIME_DIST = path.resolve(ROOT, '../chaincraft-runtime/dist');
 const COMPILER_DIST = path.resolve(ROOT, '../chaincraft-runtime/packages/compiler/dist');
-const GAMEDEF_DIST = path.resolve(ROOT, '../game-builder/packages/gamedef/dist');
 
 function subpathOf(request, prefix) {
   return request.replace(prefix, '').replace(/\.js$/, '');
@@ -28,10 +27,6 @@ module.exports = (request, options) => {
 
   if (request.startsWith('#compiler/')) {
     return path.join(COMPILER_DIST, subpathOf(request, '#compiler/') + '.js');
-  }
-
-  if (request.startsWith('#gamedef/')) {
-    return path.join(GAMEDEF_DIST, subpathOf(request, '#gamedef/') + '.js');
   }
 
   return options.defaultResolver(request, options);

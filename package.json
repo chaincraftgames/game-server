@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@chaincraftgames/compiler": "file:../chaincraft-runtime/packages/compiler",
-    "@chaincraftgames/gamedef": "file:../game-builder/packages/gamedef",
+    "@chaincraftgames/gamedef": "^0.1.0",
     "@chaincraftgames/protocol": "*",
     "@chaincraftgames/runtime": "file:../chaincraft-runtime",
     "@hono/node-server": "^1.13.0",

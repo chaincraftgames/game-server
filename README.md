@@ -5,7 +5,7 @@ Hosts ChainCraft game sessions over REST and WebSocket. Built with [Hono](https:
 ## Prerequisites
 
 - Node.js 20+
-- Sibling repos must be installed and built first: `chaincraft-runtime` (provides `packages/compiler`), and `game-builder` (provides `packages/gamedef`; its `build:packages` also builds the compiler)
+- The sibling repo `chaincraft-runtime` must be installed and built first, including its compiler: `npm install && npm run build && npm run build -w @chaincraftgames/compiler`
 
 ## Setup
 
@@ -13,7 +13,9 @@ Hosts ChainCraft game sessions over REST and WebSocket. Built with [Hono](https:
 npm install
 ```
 
-This links the local workspace packages via the `file:` references in `package.json`.
+This links the runtime and compiler via the `file:` references in `package.json`, and installs `@chaincraftgames/gamedef` from npm.
+
+To try unpublished gamedef changes, build them in a [gamedef](https://github.com/chaincraftgames/gamedef) checkout and run `npm link`, then run `npm link @chaincraftgames/gamedef` here and in `chaincraft-runtime` (the compiler uses its own copy). `npm install` restores the published version.
 
 ## Build
 
